@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { GameScreenProps } from 'core/game/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
+import { roundPhases } from 'core/config/gameConfig';
 import { useRoundEngine } from 'core/hooks/useRoundEngine';
 import { CanvasFrame } from 'pixi/CanvasFrame';
 import { useStageStatus } from 'pixi/hooks/useStageStatus';
@@ -13,38 +14,31 @@ import { useAtServerTime, useCountdown } from 'core/round/react';
 import { createServerClock, timed } from 'core/round/serverClock';
 import { ApiError } from 'core/services/apiError';
 import { formatMoney } from 'core/services/money';
-import type { PhaseDef } from 'core/services/RoundEngine';
 import { GameHeader } from 'core/ui/GameHeader';
 import { GameLayout } from 'core/ui/GameLayout';
 import { StakeChips } from 'core/ui/StakeChips';
 
 import type { Card, HigherLowerApi, InitResponse, MarketId, ResultResponse, Run } from './api/types';
+import { statesConfig } from './config/StatesConfig';
+import { uiConfig } from './config/UIConfig';
 import { type FeedEvent, nextFeedEvent } from './feed';
-import { useT } from './i18n';
+import { type HolKey, useT } from './translations';
 import { FTUE_STEPS, hasFtueDone, hasSeenIntro, markFtueDone, markIntroSeen } from './ftue';
 import { cardRevealConfig } from './pixi/config/cardReveal.config';
 import { CARD_REVEAL_ASSETS, type CardRevealEvent, CardRevealScene } from './pixi/view/CardRevealScene';
 
-type Phase = 'betting' | 'locked' | 'reveal' | 'result';
-// What is on screen. The SERVER owns the round: it opens and closes betting and settles by its own clock. These
-// phases only follow it: 'betting' ends when server time reaches closesAt (display), 'locked' waits for the
-// server's result, 'reveal' is the card animation, and 'result' lasts until the next round opens on the server.
-const PHASES: Record<Phase, PhaseDef<Phase>> = {
-  betting: { next: 'locked' },
-  locked: { next: 'reveal' }, // advances when result() answers
-  reveal: { next: 'result' }, // advances when the scene reports REVEAL_DONE
-  result: { next: 'betting' }, // advances when the next round has opened (server time)
-};
-const RESULT_MIN_MS = 1600; // the result stays on screen at least this long
+// What is on screen: the phases of config/StatesConfig.ts (the server owns the round; these only follow it).
+const PHASES = roundPhases(statesConfig);
+const RESULT_MIN_MS = uiConfig.timing.resultMinMs; // the result stays on screen at least this long
 const isNetworkError = (e: unknown) => !(e instanceof ApiError);
 const createScene = () => new CardRevealScene();
 
 // backend error code -> translation key (INSUFFICIENT_BALANCE and INVALID_STAKE come from the shared core keys)
-const ERROR_TEXT: Record<string, string> = {
-  ROUND_CLOSED: 'hol.error.ROUND_CLOSED',
-  ROUND_NOT_OPEN: 'hol.error.ROUND_NOT_OPEN',
-  MARKET_UNAVAILABLE: 'hol.error.MARKET_UNAVAILABLE',
-  NO_RUN: 'hol.error.NO_RUN',
+const ERROR_TEXT: Record<string, HolKey> = {
+  ROUND_CLOSED: 'errorRoundClosed',
+  ROUND_NOT_OPEN: 'errorRoundNotOpen',
+  MARKET_UNAVAILABLE: 'errorMarketUnavailable',
+  NO_RUN: 'errorNoRun',
 };
 
 /** Higher or Lower: React owns UI, state and API calls; Pixi only renders the card reveal. Booted by the core. */
@@ -62,7 +56,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const [feed, setFeed] = useState<FeedEvent[]>([]);
   // Splash shown once ever (localStorage, matching the prototype's `seen` flag); then a one-time
   // 4-step tutorial using the prototype's own coach copy, also shown only once ("ftueDone").
-  const [introSeen, setIntroSeen] = useState(hasSeenIntro);
+  const [introSeen, setIntroSeen] = useState(() => !uiConfig.sections.intro || hasSeenIntro());
   const [ftueStep, setFtueStep] = useState<number | null>(null);
   const settled = useRef<ResultResponse | null>(null);
   const [resultReadyAt, setResultReadyAt] = useState<number | null>(null);
@@ -109,7 +103,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
       throw new Error('left the screen');
     });
 
-  const { engine, phase } = useRoundEngine(PHASES, 'betting', ({ to }, engine) => {
+  const { engine, phase } = useRoundEngine(PHASES, statesConfig.initial, ({ to }, engine) => {
     if (to === 'locked') {
       fetchResult(round.id).then((s) => {
         settled.current = s;
@@ -123,7 +117,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
       setBalance(s.balance);
       setRun(s.run);
       setLastOutcome(s.outcome);
-      setMessage(s.outcome === 'won' ? 'hol.msg.correct' : s.outcome === 'lost' ? 'hol.msg.wrong' : null);
+      setMessage(s.outcome === 'won' ? 'msgCorrect' : s.outcome === 'lost' ? 'msgWrong' : null);
       setResultReadyAt(Math.max(clock.now() + RESULT_MIN_MS, s.round.timing.opensAt));
     }
     if (to === 'betting' && settled.current) {
@@ -136,7 +130,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
       setPick(null);
       setMessage(null);
       const open = s.round.markets.filter((m) => m.available).map((m) => m.id);
-      setFeed((f) => [nextFeedEvent(s.round.current, open), ...f].slice(0, 4));
+      if (uiConfig.sections.feed) setFeed((f) => [nextFeedEvent(s.round.current, open), ...f].slice(0, 4));
     }
   });
 
@@ -210,7 +204,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
       setBalance(r.balance);
       setRun(null);
       setPick(null);
-      setMessage('hol.msg.cashedOut', { amount: money(r.amount) });
+      setMessage('msgCashedOut', { amount: money(r.amount) });
     } catch (e) {
       fail(e);
     } finally {
@@ -221,7 +215,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const joinGame = () => {
     markIntroSeen();
     setIntroSeen(true);
-    if (!hasFtueDone()) setFtueStep(0);
+    if (uiConfig.sections.tutorial && !hasFtueDone()) setFtueStep(0);
   };
   const ftueNext = () => {
     if (ftueStep === null) return;
@@ -237,28 +231,28 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const overlays = (
     <>
       {!introSeen && (
-        <div className="hol-splash" role="dialog" aria-label={t('hol.intro.label')}>
+        <div className="hol-splash" role="dialog" aria-label={t('introLabel')}>
           <span className="hol-splash-eyebrow">Playbook</span>
           <h2 className="hol-splash-title">
-            {t('hol.splash.line1')}
+            {t('splashLine1')}
             <br />
-            {t('hol.splash.line2')}
+            {t('splashLine2')}
           </h2>
-          <p>{t('hol.splash.body')}</p>
+          <p>{t('splashBody')}</p>
           <div className="hol-splash-live">
-            <span className="pbf-pill live">{t('hol.splash.live')}</span>
-            <span>{t('hol.splash.player', { name: cards.current.name, ovr: cards.current.ovr })}</span>
+            <span className="pbf-pill live">{t('splashLive')}</span>
+            <span>{t('splashPlayer', { name: cards.current.name, ovr: cards.current.ovr })}</span>
           </div>
           <button className="pbf-btn" onClick={joinGame}>
-            {t('hol.splash.join')}
+            {t('splashJoin')}
           </button>
-          <span className="pbf-footer-note">{t('hol.splash.note', { balance: money(init.balance) })}</span>
+          <span className="pbf-footer-note">{t('splashNote', { balance: money(init.balance) })}</span>
         </div>
       )}
       {introSeen && ftueStep !== null && (
-        <div className="hol-ftue" role="dialog" aria-label={t('hol.ftue.label')}>
+        <div className="hol-ftue" role="dialog" aria-label={t('ftueLabel')}>
           <div className="hol-ftue-card">
-            <span className="pbf-caption">{t('hol.ftue.step', { step: ftueStep + 1, total: FTUE_STEPS.length })}</span>
+            <span className="pbf-caption">{t('ftueStep', { step: ftueStep + 1, total: FTUE_STEPS.length })}</span>
             <h3>{t(FTUE_STEPS[ftueStep].title)}</h3>
             <p>{t(FTUE_STEPS[ftueStep].body)}</p>
             <button className="pbf-btn" onClick={ftueNext}>
@@ -272,20 +266,20 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
 
   const header = (
     <>
-      <GameHeader eyebrow="Playbook" title={t('hol.title')} balance={balance} currency={currency} />
+      <GameHeader eyebrow="Playbook" title={t('title')} balance={balance} currency={currency} />
       <section className="hol-banner pbf-card" aria-live="polite">
         <div>
           <h2>
-            {t('hol.banner.lead')} <em>{cards.current.ovr}?</em>
+            {t('bannerLead')} <em>{cards.current.ovr}?</em>
           </h2>
           <p>
             {pickedMarket
-              ? t('hol.banner.picked', { market: pickedMarket.label, price: pickedMarket.price.toFixed(2) })
+              ? t('bannerPicked', { market: pickedMarket.label, price: pickedMarket.price.toFixed(2) })
               : phase === 'result'
-                ? (message ?? t('hol.banner.next'))
+                ? (message ?? t('bannerNext'))
                 : phase === 'betting'
-                  ? t('hol.banner.player', { position: cards.current.position, club: cards.current.club })
-                  : t('hol.banner.revealing')}
+                  ? t('bannerPlayer', { position: cards.current.position, club: cards.current.club })
+                  : t('bannerRevealing')}
           </p>
         </div>
         <strong className="hol-count">
@@ -303,12 +297,12 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const stage = (
     <CanvasFrame config={cardRevealConfig.canvas} fill className="hol-stage">
       <div className="hol-labels" aria-hidden="true">
-        <span className="pbf-caption">{t('hol.label.current')}</span>
-        <span className="pbf-caption next">{t('hol.label.next')}</span>
+        <span className="pbf-caption">{t('labelCurrent')}</span>
+        <span className="pbf-caption next">{t('labelNext')}</span>
       </div>
       {phase === 'result' && lastOutcome !== 'no-pick' && (
         <b key={`stamp-${round.id}`} className={`hol-stamp ${lastOutcome}`}>
-          {lastOutcome === 'won' ? t('hol.stamp.won') : t('hol.stamp.lost')}
+          {lastOutcome === 'won' ? t('stampWon') : t('stampLost')}
         </b>
       )}
       <PixiStage
@@ -327,18 +321,18 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const controls = (
     <>
       {!run && (
-        <section className="hol-stake" aria-label={t('common.stake')}>
+        <section className="hol-stake" aria-label={t('stake')}>
           <StakeChips stakes={stakes} value={stake} onChange={setStake} currency={currency} disabled={!betting} />
         </section>
       )}
       {run && run.streak >= 1 && (
         <button className="pbf-btn coin hol-cash" disabled={!betting || busy} onClick={cashOut}>
           {run.streak === 1
-            ? t('hol.cash.one', { amount: money(run.cashValue) })
-            : t('hol.cash.many', { amount: money(run.cashValue), streak: run.streak })}
+            ? t('cashOne', { amount: money(run.cashValue) })
+            : t('cashMany', { amount: money(run.cashValue), streak: run.streak })}
         </button>
       )}
-      <section className="hol-markets" aria-label={t('hol.markets.label')}>
+      <section className="hol-markets" aria-label={t('marketsLabel')}>
         {round.markets.map((m) => (
           <button
             key={m.id}
@@ -358,8 +352,8 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
 
   const info = (
     <>
-      <section className="hol-last pbf-card" aria-label={t('hol.last.title')}>
-        <span className="pbf-caption">{t('hol.last.title')}</span>
+      <section className="hol-last pbf-card" aria-label={t('lastTitle')}>
+        <span className="pbf-caption">{t('lastTitle')}</span>
         <div>
           {history.slice(0, 5).map((c, i) => {
             const prev = history[i + 1];
@@ -371,16 +365,14 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
               </span>
             );
           })}
-          {history.length === 0 && <span className="hol-muted">{t('hol.last.none')}</span>}
+          {history.length === 0 && <span className="hol-muted">{t('lastNone')}</span>}
         </div>
       </section>
 
-      <section className="hol-run pbf-card" aria-label={t('hol.run.label')}>
+      <section className="hol-run pbf-card" aria-label={t('runLabel')}>
         <div className="hol-run-head">
-          <span className="pbf-caption">
-            {run ? t('hol.run.started', { streak: run.streak }) : t('hol.run.notStarted')}
-          </span>
-          <span className="pbf-caption">{t('hol.run.bonus')}</span>
+          <span className="pbf-caption">{run ? t('runStarted', { streak: run.streak }) : t('runNotStarted')}</span>
+          <span className="pbf-caption">{t('runBonus')}</span>
         </div>
         <ol className="hol-ladder">
           {LADDER.map((n) => (
@@ -392,32 +384,35 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
         </ol>
       </section>
 
-      <section className="hol-feed pbf-card" aria-label={t('hol.feed.title')}>
-        <span className="pbf-caption">{t('hol.feed.title')}</span>
-        {feed.length === 0 && <p className="hol-muted">{t('hol.feed.none')}</p>}
-        {feed.map((e) => (
-          <p key={e.id} className={e.win ? 'win' : 'lose'}>
-            <b>{e.name}</b>{' '}
-            {t(e.win ? 'hol.feed.cashed' : 'hol.feed.lost', {
-              market: round.markets.find((m) => m.id === e.market)?.label ?? e.market,
-              ovr: e.ovr,
-            })}
-          </p>
-        ))}
-      </section>
+      {uiConfig.sections.feed && (
+        <section className="hol-feed pbf-card" aria-label={t('feedTitle')}>
+          <span className="pbf-caption">{t('feedTitle')}</span>
+          {feed.length === 0 && <p className="hol-muted">{t('feedNone')}</p>}
+          {feed.map((e) => (
+            <p key={e.id} className={e.win ? 'win' : 'lose'}>
+              <b>{e.name}</b>{' '}
+              {t(e.win ? 'feedCashed' : 'feedLost', {
+                market: round.markets.find((m) => m.id === e.market)?.label ?? e.market,
+                ovr: e.ovr,
+              })}
+            </p>
+          ))}
+        </section>
+      )}
 
-      <p className="pbf-footer-note">{t('hol.footer.mock')}</p>
+      <p className="pbf-footer-note">{t('footerMock')}</p>
     </>
   );
 
   return (
     <GameLayout
       className="hol"
+      playMin={uiConfig.layout.playMin}
       header={header}
       stage={stage}
       controls={controls}
       info={info}
-      infoLabel={t('hol.info.label')}
+      infoLabel={t('infoLabel')}
       overlays={overlays}
     />
   );

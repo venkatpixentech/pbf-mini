@@ -1,6 +1,7 @@
 // Cosmetic "other players" community panel, after the prototype's ALL BETS / PREVIOUS / TOP tabs and
 // simulated crowd. Purely client-side and decorative: it never touches the real player's balance,
 // bets or payouts, which stay entirely server-owned via AccaCrashApi.
+import { uiConfig } from './config/UIConfig';
 import { CROWD_INITIALS } from './api/mockData';
 
 export type CrowdBet = {
@@ -12,7 +13,7 @@ export type CrowdBet = {
   payout: number;
 };
 
-const STAKE_OPTIONS = [10, 20, 50, 100, 200];
+const STAKE_OPTIONS = uiConfig.display.crowdStakes; // config/UIConfig.ts
 
 /** A masked player name in the prototype's "C***3" style. */
 function maskedName(random: () => number): string {

@@ -3,6 +3,7 @@ import './accaCrash.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { assetUrl } from 'core/boot/assetUrl';
+import { assetSrc, roundPhases } from 'core/config/gameConfig';
 import type { GameScreenProps } from 'core/game/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
 import { useRoundEngine } from 'core/hooks/useRoundEngine';
@@ -14,27 +15,25 @@ import { useAtServerTime, useCountdown } from 'core/round/react';
 import { createServerClock, timed } from 'core/round/serverClock';
 import { ApiError } from 'core/services/apiError';
 import { formatMoney } from 'core/services/money';
-import type { PhaseDef } from 'core/services/RoundEngine';
 import { GameHeader } from 'core/ui/GameHeader';
 import { GameLayout } from 'core/ui/GameLayout';
 import { StakeChips } from 'core/ui/StakeChips';
 
 import type { AccaCrashApi, Bet, GoalEvent, InitResponse, Panel, StatusResponse } from './api/types';
+import { assetConfig, flagAlias } from './config/AssetConfig';
+import { statesConfig } from './config/StatesConfig';
+import { uiConfig } from './config/UIConfig';
 import { type CrowdBet, generateCrowd, settleCrowd } from './crowd';
 import { crashCurveConfig } from './pixi/config/crashCurve.config';
 import { CrashCurveScene } from './pixi/view/CrashCurveScene';
 
 type CrowdTab = 'all' | 'previous' | 'top';
-const CROWD_SIZE = 12;
+const CROWD_SIZE = uiConfig.display.crowdSize;
 
-type Phase = 'betting' | 'running' | 'ended';
-const PHASES: Record<Phase, PhaseDef<Phase>> = {
-  betting: { next: 'running' },
-  running: { next: 'ended' },
-  ended: { next: 'betting' },
-};
+// The phases of config/StatesConfig.ts (the server owns the round; these only follow it).
+const PHASES = roundPhases(statesConfig);
 const isNetworkError = (e: unknown) => !(e instanceof ApiError);
-const POLL_MS = 100;
+const POLL_MS = uiConfig.timing.pollMs;
 const PANELS: Panel[] = [0, 1];
 const createScene = () => new CrashCurveScene();
 
@@ -71,7 +70,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   const [busy, setBusy] = useState(false);
   const { message, setMessage, fail } = useApiMessage(ERROR_TEXT);
   // Splash shown every load, matching the prototype (componentDidMount always sets splash: true).
-  const [splash, setSplash] = useState(true);
+  const [splash, setSplash] = useState<boolean>(uiConfig.sections.intro);
   const [crowd, setCrowd] = useState(() => generateCrowd(CROWD_SIZE, Math.random));
   const [crowdTab, setCrowdTab] = useState<CrowdTab>('all');
   const [previousCrowd, setPreviousCrowd] = useState<CrowdBet[]>([]);
@@ -101,7 +100,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   }, []);
   const guard = useMemo(() => createActionGuard(), []);
 
-  const { engine, phase } = useRoundEngine(PHASES, 'betting', ({ from, to }) => {
+  const { engine, phase } = useRoundEngine(PHASES, statesConfig.initial, ({ from, to }) => {
     if (to === 'running') {
       const id = round.id;
       setLive({ points: [[0, 1]], multiplier: 1, crashed: false });
@@ -278,6 +277,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   return (
     <GameLayout
       className="acca"
+      playMin={uiConfig.layout.playMin}
       overlays={
         <>
           {splash && (
@@ -294,7 +294,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                     <div key={c.id} className={`acca-card ${c.tier}`}>
                       <img
                         className="acca-card-flag"
-                        src={assetUrl(`common/images/countryIcons/${c.nation}Icon.svg`)}
+                        src={assetUrl(assetSrc(assetConfig, flagAlias(c.nation)))}
                         alt=""
                       />
                       <b>{c.name}</b>
@@ -401,11 +401,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
               const scored = goals.some((g) => g.mine && g.scorer === c.name && g.boost > 0);
               return (
                 <div key={c.id} className={`acca-card ${c.tier} deal-${i} ${scored ? 'scored' : ''}`}>
-                  <img
-                    className="acca-card-flag"
-                    src={assetUrl(`common/images/countryIcons/${c.nation}Icon.svg`)}
-                    alt=""
-                  />
+                  <img className="acca-card-flag" src={assetUrl(assetSrc(assetConfig, flagAlias(c.nation)))} alt="" />
                   <b>{c.name}</b>
                   <small>{c.club}</small>
                   <span>{scored ? 'GOAL' : `+${c.boost.toFixed(2)}x`}</span>
@@ -540,34 +536,36 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
             <span className="silver">Silver +0.25x</span>
             <span className="gold">Gold +0.50x</span>
           </div>
-          <section className="acca-crowd pbf-card" aria-label="Other players">
-            <div className="acca-crowd-tabs" role="tablist">
-              {(['all', 'previous', 'top'] as CrowdTab[]).map((t) => (
-                <button key={t} role="tab" aria-selected={crowdTab === t} onClick={() => setCrowdTab(t)}>
-                  {t === 'all' ? 'All bets' : t === 'previous' ? 'Previous' : 'Top'}
-                </button>
-              ))}
-            </div>
-            <div className="acca-crowd-summary">
-              <span>
-                {cashedCount}/{shownCrowd.length} cashed out
-              </span>
-              <b>{money(totalWon)} total won</b>
-            </div>
-            <div className="acca-crowd-rows">
-              {crowdRows.map((b) => (
-                <div key={b.id} className="acca-crowd-row">
-                  <span>{b.name}</span>
-                  <span>{money(b.stake)}</span>
-                  <span>{b.cashedAt ? `${b.cashedAt.toFixed(2)}x` : b.lost ? '—' : ''}</span>
-                  <span className={b.cashedAt ? 'win' : b.lost ? 'lose' : ''}>
-                    {b.cashedAt ? money(b.payout) : b.lost ? 'Crashed' : ''}
-                  </span>
-                </div>
-              ))}
-              {crowdRows.length === 0 && <p className="hol-muted">Nothing here yet.</p>}
-            </div>
-          </section>
+          {uiConfig.sections.crowd && (
+            <section className="acca-crowd pbf-card" aria-label="Other players">
+              <div className="acca-crowd-tabs" role="tablist">
+                {(['all', 'previous', 'top'] as CrowdTab[]).map((t) => (
+                  <button key={t} role="tab" aria-selected={crowdTab === t} onClick={() => setCrowdTab(t)}>
+                    {t === 'all' ? 'All bets' : t === 'previous' ? 'Previous' : 'Top'}
+                  </button>
+                ))}
+              </div>
+              <div className="acca-crowd-summary">
+                <span>
+                  {cashedCount}/{shownCrowd.length} cashed out
+                </span>
+                <b>{money(totalWon)} total won</b>
+              </div>
+              <div className="acca-crowd-rows">
+                {crowdRows.map((b) => (
+                  <div key={b.id} className="acca-crowd-row">
+                    <span>{b.name}</span>
+                    <span>{money(b.stake)}</span>
+                    <span>{b.cashedAt ? `${b.cashedAt.toFixed(2)}x` : b.lost ? '—' : ''}</span>
+                    <span className={b.cashedAt ? 'win' : b.lost ? 'lose' : ''}>
+                      {b.cashedAt ? money(b.payout) : b.lost ? 'Crashed' : ''}
+                    </span>
+                  </div>
+                ))}
+                {crowdRows.length === 0 && <p className="hol-muted">Nothing here yet.</p>}
+              </div>
+            </section>
+          )}
           <p className="pbf-footer-note">
             Mock backend: crash point, goals, cash-outs, balance and the other-players panel are simulated. 18+
           </p>

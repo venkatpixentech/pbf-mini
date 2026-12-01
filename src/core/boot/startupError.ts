@@ -9,11 +9,17 @@
 import { ApiError } from '../services/apiError.ts';
 import { LoadError } from './loadQueue.ts';
 
-/** The blocking error screens; each has common.boot.<name>.title and .body keys. */
+/** The blocking error screens; each has boot<Name>Title and boot<Name>Body keys in the shared dictionary. */
 export type StartupErrorScreen =
   'maintenance' | 'sessionExpired' | 'sessionInvalid' | 'timeout' | 'network' | 'assetsFailed' | 'runtime';
 
-// boot failure code -> the part of the common.boot.<name>.title / .body keys (core/i18n/en.ts)
+/** The shared dictionary keys of an error screen (public/assets/common/locale/en.json), e.g. bootMaintenanceTitle. */
+export const bootTextKeys = <S extends StartupErrorScreen>(screen: S) => {
+  const name = `${screen[0].toUpperCase()}${screen.slice(1)}` as Capitalize<S>;
+  return { title: `boot${name}Title` as const, body: `boot${name}Body` as const };
+};
+
+// boot failure code -> its error screen
 const SCREENS: Record<string, StartupErrorScreen> = {
   MAINTENANCE: 'maintenance',
   SESSION_EXPIRED: 'sessionExpired',

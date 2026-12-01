@@ -13,7 +13,7 @@ Status key: **Met**, **Partly**, **Missing**. Figures come from the measurements
 | 2 | No loading spinners | **Partly** | No spinner anywhere, but a full-screen "Loading NN%" overlay hides the game until the first frame |
 | 3 | React + PixiJS | **Met** | Keep it that way as new systems are added |
 | 4 | Compact layout (game + controls in about half the mobile height, no scroll) | **Met for the three games** | Game-specific refinements listed in doc 06 |
-| 5 | Common and game assets, languages | **Partly** (assets) / **Missing** (languages) | No i18n at all; shared files are re-downloaded per game |
+| 5 | Common and game assets, languages | **Partly** (assets) / **Missing** (languages) | No translations at all; shared files are re-downloaded per game |
 
 ## 1. Extremely fast loading
 
@@ -89,7 +89,7 @@ enables only after the session (typically 80 to 150 ms after the boot runs, mock
   scenes update by props (no per-frame React renders); stage lifecycle and teardown tested.
 
 **Keep it met**
-- New core systems (bet panel, i18n, sound) must be renderer-independent; Pixi helpers stay in
+- New core systems (bet panel, translations, sound) must be renderer-independent; Pixi helpers stay in
   `pixi` and are imported only from screens of Pixi games.
 - Game state lives in React (or the flow kit); the scene receives the slice it draws. No second copy of
   state inside scenes.
@@ -134,8 +134,8 @@ size including 320x568, landscape and small embeds. Remaining game-specific issu
 ### Languages and translations
 
 **Standard**
-- Shared dictionary for common UI (bet controls, buttons, labels, errors, settings): `core/i18n/<lang>.ts`.
-- Game dictionary for rules, instructions, name, description, messages: `games/<id>/i18n/<lang>.ts`.
+- Shared dictionary for common UI (bet controls, buttons, labels, errors, settings): `public/assets/common/locale/<lang>.json` (doc 08).
+- Game dictionary for rules, instructions, name, description, messages: `public/assets/<id>/locale/<lang>.json` (doc 08).
 - Only the selected language is downloaded (dynamic import per language), in parallel with the session.
 - One `t(key, vars)` used by React and by Pixi text (config elements reference keys, not literal text).
 - Numbers, money and dates formatted with `Intl` for the selected locale.
@@ -149,7 +149,7 @@ size including 320x568, landscape and small embeds. Remaining game-specific issu
 - Pixi config elements carry literal `text` values ('VS', '?', label texts).
 
 **Close by**
-- `core/i18n`: `loadLanguage(lang)` (core + game dictionaries, started in the boot in parallel), a typed
+- `core/translations`: `loadLanguage(lang)` (core + game dictionaries, started in the boot in parallel), a typed
   `t()` with key checking (TypeScript derives keys from the English dictionary), `useT()` for React, and a
   `textKey` field for Pixi text elements in `buildView`.
 - Font coverage per language: Degular and Avenir must contain the glyphs of every supported language (check

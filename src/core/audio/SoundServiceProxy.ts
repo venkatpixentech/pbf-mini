@@ -17,7 +17,7 @@
 //  - Gone: Howler, the global event bus (the screen calls SoundManager.handle), the WrapperProxy language and the isConnected gate.
 import { assetUrl } from 'core/boot/assetUrl';
 import { runQueue } from 'core/boot/loadQueue';
-import { getLanguage } from 'core/i18n';
+import { getLanguage } from 'core/translations';
 import { warnOnce } from 'core/utils/LoggerService';
 
 import type { SoundEntry } from './SoundConfig';

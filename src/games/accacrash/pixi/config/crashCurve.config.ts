@@ -3,7 +3,7 @@
 // and places these elements.
 import type { ElementConfig } from 'pixi/viewConfig';
 
-import type { AccaKey } from '../../i18n';
+import type { AccaKey } from '../../translations';
 
 export const crashCurveConfig = {
   /** Canvas portion: a share of the screen height, kept between min and max (px). */
@@ -30,11 +30,11 @@ export const crashCurveConfig = {
   colors: { live: 'green' as const, crashed: 'red' as const, subLive: 'muted' as const, subCrashed: 'red' as const },
   /** The head dot breathes while the run is live. */
   pulse: { periodMs: 220, amount: 0.35 },
-  /** Translation keys of the text shown while running or crashed (the English text is in i18n/en.ts). */
+  /** Translation keys of the text shown while running or crashed (the English text is in public/assets/accacrash/locale/en.json). */
   texts: {
-    live: 'acca.curve.live',
-    crashed: 'acca.curve.crashed',
-    boost: 'acca.curve.boost',
+    live: 'curveLive',
+    crashed: 'curveCrashed',
+    boost: 'curveBoost',
   } satisfies Record<string, AccaKey>,
   /**
    * The labels below are laid out for a canvas at least `labelRoom` px tall. A shorter canvas scales them down, and

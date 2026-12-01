@@ -1,7 +1,7 @@
 /* Compact layout (core GameLayout): header + round banner, card stage, stake/cash-out + markets as controls.
    The playable unit needs about 380 px; the rest of the frame is the scrolling info (history, run, feed). */
 .hol {
-  --pbf-play-min: 380px;
+  /* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 }
 .hol .pbf-play-head {
   display: grid;

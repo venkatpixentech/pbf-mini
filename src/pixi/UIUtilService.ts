@@ -6,7 +6,7 @@
 //  - the layout engine (alignHorizontal, scaleElement, doFullScreen, ...): layout.ts replaces it (portrait-only, rewrote its config);
 //  - buttons, tabs, toggles, dual images, dynamic sprites, Spine, gif, tween helpers, global registries (textHolder and
 //    friends): Phases 1, 2, 4 and 7, or stage-owned teardown;
-//  - ContentProxy / Util.getContentV2: text goes through core/i18n `translate`, shared with React; font families are used as
+//  - ContentProxy / Util.getContentV2: text goes through core/translations `translate`, shared with React; font families are used as
 //    written in the config (the legacy FontFaces lookup is gone).
 // Changed for Pixi 8: the missing-texture check (an unknown alias is not Texture.EMPTY), getArc and the border helpers
 // (the legacy ones used lineStyle/beginFill/endFill and ignored the border width).
@@ -23,7 +23,7 @@ import {
   TextStyle,
 } from 'pixi.js';
 
-import { getLanguage, translate } from 'core/i18n';
+import { getLanguage, translate } from 'core/translations';
 import { warnOnce } from 'core/utils/LoggerService';
 
 import {

@@ -1,17 +1,18 @@
 // npm run check:games   Structure rules every game must follow (docs/03-GAME-DEVELOPMENT-GUIDE.md).
 // 0. the folder name is lowercase letters and digits only, no hyphens or other special characters (e.g. accacrash)  [Portion 1]
 // 1. a game is a folder under src/games with an index.ts that default-exports defineGame(...)  [Portion 1]
-// 2. it never imports another game's code, CSS or asset paths (shared code belongs in src/core), its `id:` matches
-//    its folder name, and only src/main.tsx and src/game.d.ts use the @game alias  [Portion 1]
+// 2. it never imports another game's code, CSS or asset paths (shared code belongs in src/core), the `id` in its
+//    config/GameConfig.ts matches its folder name, and only src/main.tsx and src/game.d.ts use the @game alias  [Portion 1]
 // 3. it has a mock backend self-check (*.check.ts) that `npm run check` actually runs  [Portion 8]
-// 4. index.ts declares renderer: 'pixi' | 'dom' and loadScreen, and stays light: it never imports its screen or a
-//    scene class (only api/ and *.config files), so Pixi cannot leak into the boot bundle  [Portion 1]
-//    A 'pixi' game declares startup (pixiStartup), a 'dom' game does not: the boot itself never loads a renderer.
+// 4. index.ts declares loadScreen and stays light: it never imports its screen or a scene class (only api/,
+//    config/GameConfig, config/AssetConfig and *.config files), so Pixi cannot leak into the boot bundle  [Portion 1]
+//    A 'pixi' game (GameConfig renderer) declares startup (pixiStartup), a 'dom' game does not.
 // 5. a renderer: 'dom' game never imports pixi.js, @pixi/*, Spine or src/pixi (it would load Pixi silently)  [Portion 4]
 // 6. a renderer: 'pixi' game has a <PixiStage critical> (the loading overlay waits for it)  [Portion 4]
 // 7. screens are built on the shared GameLayout, and never reach for its CSS classes (use core/ui/GameLayout)  [Portion 3]
 // 8. src/core and src/pixi never import a game and never name one (shared code stays independent of games)  [Portion 1]
-// 9. a game that declares translations has English ({ en: ... }) and an i18n/en.ts dictionary  [Portion 6]
+// 9. translations: index.ts registers translations from gameConfig, and no game keeps a TypeScript dictionary (dictionaries are
+//    JSON under public/assets; scripts/check-configs.ts checks each listed language)  [Portion 6]
 // 10. src/core never depends on Pixi in any form: no pixi.js, @pixi/*, Spine or src/pixi import, whether static,
 //     `import type`, import() or `export ... from`. src/pixi may import src/core, never the reverse. The detector
 //     proves itself on planted violations before it runs (a negative test), so a broken pattern fails the check.
@@ -20,8 +21,15 @@
 // 13. src/core/audio never imports Pixi  [Phase 5] (now covered by 10, which holds for all of src/core)
 // 14. the boot never imports core/audio or core/host statically  [Phase 5]
 // 15. src/core/host never posts a message to "*"  [Phase 6]
+// 16. every game has config/GameConfig.ts, AssetConfig.ts, SoundLoadConfig.ts, StatesConfig.ts and UIConfig.ts, and its
+//     index.ts registers id, title and renderer from gameConfig (no literals). What the files contain, and that every
+//     declared file exists, is checked by scripts/check-configs.ts (npm run check and npm run build).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+
+import { readGameMeta } from './gameMeta.mjs';
+
+const CONFIG_FILES = ['GameConfig.ts', 'AssetConfig.ts', 'SoundLoadConfig.ts', 'StatesConfig.ts', 'UIConfig.ts'];
 
 const gamesDir = resolve('src/games');
 const ids = readdirSync(gamesDir).filter((d) => statSync(join(gamesDir, d)).isDirectory());
@@ -106,13 +114,25 @@ for (const id of ids) {
     for (const other of ids.filter((o) => o !== id))
       if (new RegExp(`['"\`]${other}/`).test(text(file)))
         problems.push(`${rel(file)}: uses a path of game "${other}" (move shared assets to public/assets/common)`);
-  const declaredId = /^\s*id:\s*['"]([^'"]+)['"]/m.exec(index)?.[1];
-  if (index && declaredId !== id) problems.push(`${where}/index.ts: id is "${declaredId}" but the folder is "${id}"`);
+  // 16. the five config files, the source of truth for the game's settings (their contents: scripts/check-configs.ts)
+  const missing = CONFIG_FILES.filter((f) => !existsSync(join(root, 'config', f)));
+  for (const f of missing) problems.push(`${where}/config/${f}: missing (every game has the five config files)`);
+  let meta = null;
+  if (!missing.includes('GameConfig.ts'))
+    try {
+      meta = readGameMeta(id);
+    } catch (e) {
+      problems.push(e.message);
+    }
+  if (meta && meta.id !== id) problems.push(`${where}/config/GameConfig.ts: id is "${meta.id}" but the folder is "${id}"`);
+  if (index)
+    for (const field of ['id', 'title', 'renderer', 'translations'])
+      if (!new RegExp(`^\\s*${field}:\\s*gameConfig\\.${field}\\b`, 'm').test(index))
+        problems.push(`${where}/index.ts: must register ${field}: gameConfig.${field} (config/GameConfig.ts)`);
 
   // 4. definition conventions
-  const renderer = /renderer:\s*'(pixi|dom)'/.exec(index)?.[1];
+  const renderer = meta?.renderer;
   if (index) {
-    if (!renderer) problems.push(`${where}/index.ts: must declare renderer: 'pixi' or renderer: 'dom'`);
     if (!/loadScreen:/.test(index)) problems.push(`${where}/index.ts: must declare loadScreen: () => import('./...')`);
     // the boot is renderer-neutral: a Pixi game brings its own startup hooks, a DOM game none
     const startup = /^\s*startup:/m.test(index);
@@ -121,10 +141,10 @@ for (const id of ids) {
     if (renderer === 'dom' && startup)
       problems.push(`${where}/index.ts: renderer is 'dom' but declares startup hooks; a DOM game needs none`);
     for (const [, spec] of index.matchAll(/^import[^;]*?from\s+['"](\.[^'"]*)['"]/gms)) {
-      const ok = /^\.\/api\//.test(spec) || /\.config$/.test(spec);
+      const ok = /^\.\/api\//.test(spec) || /\.config$/.test(spec) || /^\.\/config\/(GameConfig|AssetConfig)$/.test(spec);
       if (!ok)
         problems.push(
-          `${where}/index.ts: imports "${spec}" statically; load screens through loadScreen and keep index.ts to api/ and *.config files`,
+          `${where}/index.ts: imports "${spec}" statically; load screens through loadScreen and keep index.ts to api/, config/GameConfig, config/AssetConfig and *.config files`,
         );
     }
   }
@@ -144,12 +164,9 @@ for (const id of ids) {
     if (/querySelector(All)?\([^)]*\.pbf-(layout|play|info)/.test(text(f)))
       problems.push(`${rel(f)}: reaches for GameLayout's CSS classes; use resetLayoutScroll from core/ui/layoutScroll`);
 
-  // 9. translations: a game that declares them has English and its dictionary file
-  if (/translations:/.test(index)) {
-    if (!/translations:\s*\{[^}]*\ben:/s.test(index)) problems.push(`${where}/index.ts: translations must include en`);
-    if (!existsSync(join(root, 'i18n', 'en.ts')))
-      problems.push(`${where}: translations declared but i18n/en.ts is missing`);
-  }
+  // 9. dictionaries are JSON files in public/assets/<id>/locale/, never TypeScript in the game folder
+  for (const f of files.filter((x) => /[\\/]translations[\\/][a-z]{2,3}\.ts$/.test(x)))
+    problems.push(`${rel(f)}: dictionaries are JSON (public/assets/${id}/locale/<lang>.json), not TypeScript`);
 
   // 3. self-checks
   const selfChecks = files.filter((f) => f.endsWith('.check.ts'));
@@ -164,7 +181,7 @@ for (const id of ids) {
 for (const shared of ['src/core', 'src/pixi'])
   for (const f of walk(resolve(shared)).filter((x) => /\.(ts|tsx)$/.test(x))) {
     const code = stripComments(text(f));
-    // self-checks (*.check.ts) are exempt: i18n.check.ts deliberately loads every game's dictionary
+    // self-checks (*.check.ts) are exempt: translations.check.ts deliberately loads every game's dictionary
     const imports = f.endsWith('.check.ts') ? [] : importsOf(f);
     const intoGames = (spec) =>
       spec.startsWith('games/') || (spec.startsWith('.') && rel(resolve(dirname(f), spec)).startsWith('src/games/'));

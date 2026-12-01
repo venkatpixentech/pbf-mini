@@ -2,7 +2,7 @@
 // Text, Sprite and Graphics, so layout and styling stay in the config file.
 import { BitmapText, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 
-import { translate } from 'core/i18n';
+import { translate } from 'core/translations';
 import { warnOnce as warn } from 'core/utils/LoggerService';
 
 import { COLORS, FONTS } from './theme';

@@ -1,7 +1,6 @@
 /* Last Man Standing on the core GameLayout (compact playable unit + scrolling info); PBF tokens from
    src/styles.css. Each screen (setup, play, match, banked) fills the same slots. */
 .lastmanstanding {
-  --pbf-play-min: 400px;
   --lms-home: var(--status-win);
   --lms-draw: #6e6585;
   --lms-away: #ff5a6e;

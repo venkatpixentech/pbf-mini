@@ -8,7 +8,7 @@
 export type StartupStage =
   | 'bootstrap' // boot code running
   | 'session' // session validated (game init response received)
-  | 'i18n' // language dictionaries loaded
+  | 'translations' // language dictionaries loaded
   | 'fonts' // critical fonts ready (or given up after their timeout)
   | 'code' // game screen code loaded
   | 'critical-assets' // assets needed by the first screen loaded

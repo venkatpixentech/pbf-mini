@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { useCoreT } from 'core/i18n/react';
+import { useCoreT } from 'core/translations/react';
 import { formatMoney } from 'core/services/money';
 
 type Props = { title: ReactNode; eyebrow?: string; balance: number; currency: string; children?: ReactNode };
@@ -19,8 +19,8 @@ export function GameHeader({ title, eyebrow, balance, currency, children }: Prop
           {title} {children}
         </h1>
       </div>
-      <div className="pbf-balance" aria-label={t('common.balance')}>
-        <small>{t('common.balance')}</small>
+      <div className="pbf-balance" aria-label={t('balance')}>
+        <small>{t('balance')}</small>
         {formatMoney(balance, currency)}
       </div>
     </header>

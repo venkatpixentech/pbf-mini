@@ -1,4 +1,4 @@
-import { useCoreT } from 'core/i18n/react';
+import { useCoreT } from 'core/translations/react';
 import { compareMoney, formatMoney } from 'core/services/money';
 
 type Props = {
@@ -14,7 +14,7 @@ type Props = {
 export function StakeChips({ stakes, value, onChange, currency, disabled, label }: Props) {
   const t = useCoreT();
   return (
-    <div className="stake-chips" role="group" aria-label={label ?? t('common.stake')}>
+    <div className="stake-chips" role="group" aria-label={label ?? t('stake')}>
       {stakes.map((s) => (
         <button
           key={s}

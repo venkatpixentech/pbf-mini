@@ -84,7 +84,7 @@ The full method and every recorded run are in
 
 ## Gaps
 
-- Browser tests: `npm run build` (the games), then `npm run test:e2e`, which first runs `npm run build:harness` (the fixtures under `tests/fixtures`, none of them a game: Spine, display, a development build of the display page, audio and host pages). The specs: games, layout, resize, i18n, failures, spine, display, interaction, scroll, audio, host and cardpick. `npm run bundle-report` shows what each game loads (Pixi, Spine and audio stay out of the boot). `npm run verify-scaffold` proves the new-game workflow on a clean copy (docs/03). No unit or component test runner (Vitest, Testing Library) is installed; adding
+- Browser tests: `npm run build` (the games), then `npm run test:e2e`, which first runs `npm run build:harness` (the fixtures under `tests/fixtures`, none of them a game: Spine, display, a development build of the display page, audio and host pages). The specs: games, layout, resize, translations, failures, spine, display, interaction, scroll, audio, host and cardpick. `npm run bundle-report` shows what each game loads (Pixi, Spine and audio stay out of the boot). `npm run verify-scaffold` proves the new-game workflow on a clean copy (docs/03). No unit or component test runner (Vitest, Testing Library) is installed; adding
   them is an open decision.
 - The browser, layout and loading measurements above were run with scripts outside this repository; they
   are not reproducible from `npm` scripts yet.

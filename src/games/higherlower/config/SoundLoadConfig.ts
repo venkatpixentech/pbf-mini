@@ -1,0 +1,7 @@
+// Higher or Lower: sound files and playback mappings. The game is silent, so the list is empty.
+import type { SoundLoadConfig } from '../../../core/config/gameConfig.ts';
+
+export const soundLoadConfig = {
+  soundPath: 'higherlower/sounds/',
+  soundFiles: [],
+} satisfies SoundLoadConfig;

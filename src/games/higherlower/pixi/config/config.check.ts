@@ -24,6 +24,7 @@ const supplied = new Set([
   'defence',
   'tier',
   'tierName',
+  'tierKey',
   'face',
   'rim',
 ]);
@@ -33,6 +34,7 @@ const scan = (list: unknown[]) => {
     for (const k of ['bind', 'fillBind']) if (typeof e[k] === 'string') used.add(e[k] as string);
     const stroke = e.stroke as { colorBind?: string } | undefined;
     if (stroke?.colorBind) used.add(stroke.colorBind);
+    if (typeof e.textKey === 'string') for (const m of e.textKey.matchAll(/\{(\w+)\}/g)) used.add(m[1]);
     if (typeof e.alias === 'string') for (const m of e.alias.matchAll(/\{(\w+)\}/g)) used.add(m[1]);
     if (Array.isArray(e.children)) scan(e.children);
   }

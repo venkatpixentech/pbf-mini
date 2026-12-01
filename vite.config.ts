@@ -5,6 +5,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite';
 
+import { readGameMeta } from './scripts/gameMeta.mjs';
+import { sharedEnglish } from './vite-plugins/sharedEnglish.mjs';
 import { thirdPartyNotices } from './vite-plugins/thirdPartyNotices.mjs';
 
 const src = fileURLToPath(new URL('./src', import.meta.url));
@@ -72,10 +74,10 @@ const fontPath = (file: string) => `common/fonts/${file}.woff2`;
  *   plus Pixi's renderer chunks; <link rel=preload as=font> for the critical fonts.
  */
 function startupHints(id: string | undefined): Plugin {
-  const def = id ? readFileSync(gameEntry(id), 'utf8') : '';
-  const title = id ? /title:\s*'([^']+)'/.exec(def)?.[1] : 'PBF';
-  if (!title) throw new Error(`${gameEntry(id)}: write the title as text, e.g. title: 'My Game'`);
-  const pixiGame = /renderer:\s*'pixi'/.test(def);
+  // title and renderer come from the game's config/GameConfig.ts (gameEntry also checks the game exists)
+  const meta = id ? (gameEntry(id), readGameMeta(id, `${src}/games`)) : null;
+  const title = meta?.title ?? 'PBF';
+  const pixiGame = meta?.renderer === 'pixi';
   const gameDir = `/src/games/${id}/`;
   return {
     name: 'startup-hints',
@@ -145,7 +147,7 @@ export default defineConfig(({ command }) => {
   return {
     base: './',
     publicDir: command === 'build' ? false : 'public',
-    plugins: [react(), gameAssets(id), startupHints(id), thirdPartyNotices()],
+    plugins: [sharedEnglish(), react(), gameAssets(id), startupHints(id), thirdPartyNotices()],
     define: { __ASSET_VERSIONS__: JSON.stringify(command === 'build' ? assetVersions(id) : {}) },
     resolve: {
       alias: [

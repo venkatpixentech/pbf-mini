@@ -1,14 +1,15 @@
 import { Component, type ComponentType, type ReactNode, useEffect, useState } from 'react';
 
 import type { CoreInit, GameDefinition, GameScreenProps } from 'core/game/defineGame';
-import { initI18n, setLanguage } from 'core/i18n';
-import { useCoreT } from 'core/i18n/react';
+import { initTranslations, setLanguage } from 'core/translations';
+import { fetchDictionary } from 'core/translations/fetchDictionary';
+import { useCoreT } from 'core/translations/react';
 import { AppShell } from 'core/ui/AppShell';
 
 import { readLaunchParams } from './launchParams';
 import { withTimeout } from './loadQueue';
 import { markStartup, onCriticalScene } from './startup';
-import { sessionFailureCode, startupErrorScreen } from './startupError';
+import { bootTextKeys, sessionFailureCode, startupErrorScreen } from './startupError';
 
 // Fonts the first screen renders with (Pixi text is drawn with whatever font is loaded at that moment).
 const FONTS = ['900 20px Degular', '700 20px Degular', '400 15px "Avenir Next"', '800 15px "Avenir Next"'];
@@ -107,10 +108,15 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
     );
 
     // Language: from the launch parameter, loaded with the session. A failed or unknown language falls back to
-    // English inside initI18n, so this never fails the boot.
-    const language = initI18n(launch.language, { game: game.translations }).then(() => {
-      report('i18n', 1);
-      markStartup('i18n');
+    // English inside initTranslations, so this never fails the boot.
+    const sources = {
+      languages: game.translations.languages,
+      game: game.translations.gameText ? game.id : undefined,
+      fetchDictionary,
+    };
+    const language = initTranslations(launch.language, sources).then(() => {
+      report('translations', 1);
+      markStartup('translations');
     });
 
     // Fonts never block for long and never fail the boot: on timeout or error the fallback font is used.
@@ -237,19 +243,19 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
           <div className="boot-bar" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
             <span style={{ transform: `scaleX(${progress})` }} />
           </div>
-          <p className="pbf-caption">{t('common.loading', { percent: Math.round(progress * 100) })}</p>
+          <p className="pbf-caption">{t('loading', { percent: Math.round(progress * 100) })}</p>
         </div>
       )}
       {errorName && (
         <div className="boot" role="alert">
-          <h1 className="pbf-title">{t(`common.boot.${errorName}.title`)}</h1>
-          <p>{t(`common.boot.${errorName}.body`)}</p>
+          <h1 className="pbf-title">{t(bootTextKeys(errorName).title)}</h1>
+          <p>{t(bootTextKeys(errorName).body)}</p>
           <button className="pbf-btn" onClick={() => window.location.reload()}>
-            {t('common.reload')}
+            {t('reload')}
           </button>
           {launch.lobbyUrl && (
             <a className="pbf-btn secondary" href={launch.lobbyUrl}>
-              {t('common.lobby')}
+              {t('lobby')}
             </a>
           )}
         </div>

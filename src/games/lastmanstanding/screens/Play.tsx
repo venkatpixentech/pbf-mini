@@ -4,6 +4,8 @@ import { formatMoney } from 'core/services/money';
 import { GameLayout } from 'core/ui/GameLayout';
 
 import type { Game, Team } from '../api/types';
+import { gameConfig } from '../config/GameConfig';
+import { uiConfig } from '../config/UIConfig';
 import { prizeFor, quality, qualityWord, short, slotOf, teamMap } from '../lib';
 import { Badge, HdaBar, HdaKey, type LayoutFrame } from '../ui';
 import { Guide } from './Guide';
@@ -18,7 +20,7 @@ type Props = {
 };
 
 type Sort = 'now' | 'best' | 'rating';
-const ROUNDS = 20;
+const ROUNDS = gameConfig.settings.rounds;
 
 export function Play({ game, currency, busy, onPlay, onCashOut, frame }: Props) {
   const teams = teamMap(game);
@@ -30,6 +32,7 @@ export function Play({ game, currency, busy, onPlay, onCashOut, frame }: Props) 
 
   return (
     <GameLayout
+      playMin={uiConfig.layout.playMin}
       className="lastmanstanding lms-play"
       header={
         <>
@@ -122,7 +125,7 @@ export function Play({ game, currency, busy, onPlay, onCashOut, frame }: Props) 
           <h3 className="lms-info-title">Fixture planner</h3>
           <Planner game={game} teams={teams} onBack={(code) => setPick(code)} />
           <TeamGrid game={game} pick={pick} onPick={choose} />
-          <Guide game={game} />
+          {uiConfig.sections.guide && <Guide game={game} />}
           {frame.footer}
         </>
       }

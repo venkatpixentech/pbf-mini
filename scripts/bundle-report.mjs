@@ -6,6 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+import { readGameMeta } from './gameMeta.mjs';
+
 const buildDir = resolve(process.env.BUILD_DIR ?? '../pbf-game-builds');
 const all = readdirSync('src/games').filter((d) => existsSync(`src/games/${d}/index.ts`));
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : all;
@@ -56,8 +58,7 @@ for (const id of ids) {
   const bootPixi = [...boot].filter((n) => chunks.get(n).pixi || chunks.get(n).spine);
   if (bootPixi.length)
     problems.push(`${id}: the boot loads ${bootPixi.join(', ')} (Pixi or Spine must stay in lazy chunks)`);
-  const game = readFileSync(`src/games/${id}/index.ts`, 'utf8');
-  if (/renderer:\s*'dom'/.test(game)) {
+  if (readGameMeta(id).renderer === 'dom') {
     // The boot is renderer-neutral (it imports no src/pixi code), so a DOM game's build must contain no Pixi or Spine
     // at all, requested or not. Every Pixi chunk is reachable only through the pixi.js main chunk, which carries the
     // PixiJS banner, so a leak always shows up here.

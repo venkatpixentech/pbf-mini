@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { Vars } from 'core/i18n';
+import type { Vars } from 'core/translations';
 
 import type { StageError } from 'pixi/PixiStage';
 
@@ -10,7 +10,7 @@ import type { StageError } from 'pixi/PixiStage';
  * `setMessage` is the one from `useApiMessage`.
  */
 export function useStageStatus(setMessage: (text: string | null, vars?: Vars) => void) {
-  const onError = useCallback((e: StageError) => setMessage('common.display.error', { kind: e.kind }), [setMessage]);
+  const onError = useCallback((e: StageError) => setMessage('displayError', { kind: e.kind }), [setMessage]);
   const onRecovered = useCallback(() => setMessage(null), [setMessage]);
   return { onError, onRecovered };
 }

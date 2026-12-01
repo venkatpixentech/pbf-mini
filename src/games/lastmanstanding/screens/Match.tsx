@@ -4,11 +4,13 @@ import { formatMoney } from 'core/services/money';
 import { GameLayout } from 'core/ui/GameLayout';
 
 import type { CashOutResponse, PickResponse, Team } from '../api/types';
+import { gameConfig } from '../config/GameConfig';
+import { uiConfig } from '../config/UIConfig';
 import { ballPath, prizeFor } from '../lib';
 import { Badge, HdaBar, type LayoutFrame } from '../ui';
 
-const ROUNDS = 20;
-const DURATION_MS = 9000;
+const ROUNDS = gameConfig.settings.rounds;
+const DURATION_MS = uiConfig.timing.matchPlaybackMs;
 
 type Props = {
   res: PickResponse;
@@ -78,6 +80,7 @@ export function Match({ res, currency, busy, onNext, onCashOut, onNew, frame }: 
 
   return (
     <GameLayout
+      playMin={uiConfig.layout.playMin}
       className="lastmanstanding lms-matchview"
       header={frame.header}
       stage={
@@ -198,7 +201,7 @@ function Verdict({
   let actions: React.ReactNode;
   if (won && game.over) {
     title = 'Last man standing';
-    text = `All 20 picks won. The top prize of ${formatMoney(res.payout, currency)} has been added to your balance.`;
+    text = `All ${ROUNDS} picks won. The top prize of ${formatMoney(res.payout, currency)} has been added to your balance.`;
     actions = (
       <button className="pbf-btn" onClick={onNew}>
         New game
@@ -276,6 +279,7 @@ export function Banked({
 }) {
   return (
     <GameLayout
+      playMin={uiConfig.layout.playMin}
       className="lastmanstanding lms-matchview"
       header={frame.header}
       stage={

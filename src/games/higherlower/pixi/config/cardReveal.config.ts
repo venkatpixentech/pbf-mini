@@ -1,5 +1,5 @@
 // Config for the Higher or Lower card canvas. Edit this file to change how much of the screen the canvas
-// takes, where each part of a card sits, its fonts and colours, the reveal timings and the assets.
+// takes, where each part of a card sits, its fonts and colours and the reveal timings (assets: config/AssetConfig.ts).
 // CardRevealScene only builds these elements and animates them.
 import type { ElementConfig, TextStyleConfig, ViewConfig } from 'pixi/viewConfig';
 
@@ -114,7 +114,7 @@ export const FACE: ElementConfig[] = [
   {
     type: 'text',
     id: 'tier',
-    textKey: 'hol.tier.{tier}',
+    textKey: '{tierKey}', // tierGold, tierSilver, tierBronze (the scene supplies the key)
     upper: true,
     x: 0,
     y: 97,
@@ -173,16 +173,7 @@ export const VS: ElementConfig[] = [
 export const cardRevealConfig = {
   /** Canvas portion: a share of the screen height, kept between min and max (px). */
   canvas: { heightPct: 32, minHeight: 220, maxHeight: 300 },
-  // Badge frames cut losslessly from PBF's progressHub atlas into a game atlas holding only the three tiers
-  // (28 KB PNG instead of the 150 KB, 1229x2032 shared atlas); real country flags and stat icons from PBF's
-  // shared asset pack.
-  assets: [
-    { alias: 'hlBadges', src: 'higherlower/images/badges.json' },
-    ...NATIONS.map((n) => ({ alias: `flag-${n}`, src: `common/images/countryIcons/${n}Icon.svg` })),
-    { alias: 'statAttack', src: 'common/icon/attack.svg' },
-    { alias: 'statCreativity', src: 'common/icon/creativity.svg' },
-    { alias: 'statDefence', src: 'common/icon/defence.svg' },
-  ],
+  // The assets this canvas draws are declared in config/AssetConfig.ts (the game's single asset list).
   /** Where the two cards sit: spacing from the centre, how far they may fill the canvas, and the largest scale
    *  (above 1 on laptops and desktops, where the card area is large; card text is drawn at that scale, so it stays sharp). */
   layout: { gap: 0.7, fitWidth: 2.6, fitHeight: 1.2, maxScale: 1.8 },
@@ -210,4 +201,7 @@ export const cardRevealConfig = {
     popMs: 300,
     revealMs: 3200,
   },
-} satisfies Omit<ViewConfig, 'timings'> & { layout: Record<string, number>; timings: Record<string, number> };
+} satisfies Omit<ViewConfig, 'timings' | 'assets'> & {
+  layout: Record<string, number>;
+  timings: Record<string, number>;
+};

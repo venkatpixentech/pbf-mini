@@ -2,7 +2,7 @@ import { Application } from 'pixi.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { markStartup, reportCriticalScene } from 'core/boot/startup';
-import { onLanguageChange } from 'core/i18n';
+import { onLanguageChange } from 'core/translations';
 
 import { relabelTexts } from './buildView';
 import type { AssetLease } from './AssetRegistry';

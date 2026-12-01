@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { LMS_DATA } from './mockData.ts';
 import { createMockServer, matchProbs, ROUNDS } from './mockServer.ts';
 import type { Fixture, Game } from './types.ts';
+import { gameConfig } from '../config/GameConfig.ts';
 
 // seeded random so the check is repeatable
 const seeded = (seed: number) => () => {
@@ -130,4 +131,6 @@ for (const m of Object.values(LMS_DATA.modes)) {
   assert.equal(m.pool.length, m.ladders.length);
   assert.ok(m.pool.every((p) => new Set(p).size === 20));
 }
+// The screens show gameConfig.settings.rounds; the mock API, which decides when a game is won, must agree with it.
+assert.equal(gameConfig.settings.rounds, ROUNDS, 'GameConfig rounds must match the mock API');
 console.log(`lastmanstanding mockServer.check: ok (round-1 return ${rtp.toFixed(4)} over ${GAMES} games)`);

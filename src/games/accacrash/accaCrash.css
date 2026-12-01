@@ -1,7 +1,7 @@
 /* Compact layout (core GameLayout): header + crash history, curve + scorer cards as the stage, the two bet
    panels side by side as controls; ticker, tiers and other players' bets in the scrolling info. */
 .acca {
-  --pbf-play-min: 440px;
+  /* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 }
 .acca .pbf-play-head {
   display: grid;

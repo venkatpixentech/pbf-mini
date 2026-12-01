@@ -2,12 +2,14 @@ import './lastmanstanding.css';
 
 import { useEffect, useState } from 'react';
 
+import { canMove } from 'core/config/gameConfig';
 import type { GameScreenProps } from 'core/game/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
 import { GameHeader } from 'core/ui/GameHeader';
 import { resetLayoutScroll } from 'core/ui/layoutScroll';
 
 import type { CashOutResponse, Game, InitResponse, LastManStandingApi, PickResponse } from './api/types';
+import { statesConfig } from './config/StatesConfig';
 import { Banked, Match } from './screens/Match';
 import { Play } from './screens/Play';
 import { Setup } from './screens/Setup';
@@ -25,6 +27,7 @@ const ERROR_TEXT: Record<string, string> = {
   CANNOT_CASH_OUT: 'You can cash out after round 1.',
 };
 
+// The views are the states of config/StatesConfig.ts; `go` refuses a move the config does not list.
 type View =
   | { name: 'setup' }
   | { name: 'play' }
@@ -37,6 +40,13 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
   const [balance, setBalance] = useState(init.balance);
   const [game, setGame] = useState<Game | null>(null);
   const [view, setView] = useState<View>({ name: 'setup' });
+  const go = (next: View) => {
+    if (!canMove(statesConfig, view.name, next.name)) {
+      console.error(`[lastmanstanding] move ${view.name} -> ${next.name} is not in StatesConfig`);
+      return;
+    }
+    setView(next);
+  };
   const [stake, setStake] = useState(stakes[Math.min(2, stakes.length - 1)]);
   const [league, setLeague] = useState(leagues[0].id);
   const [mode, setMode] = useState(modes[1]?.id ?? modes[0].id);
@@ -66,7 +76,7 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
       const r = await api.start(league, mode, stake);
       setBalance(r.balance);
       setGame(r.game);
-      setView({ name: 'play' });
+      go({ name: 'play' });
     });
 
   const play = (code: string) =>
@@ -75,7 +85,7 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
       const r = await api.pick(game.id, code);
       setBalance(r.balance);
       setGame(r.game);
-      setView({ name: 'match', res: r });
+      go({ name: 'match', res: r });
     });
 
   const cashOut = () =>
@@ -84,7 +94,7 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
       const r = await api.cashOut(game.id);
       setBalance(r.balance);
       setGame(r.game);
-      setView({ name: 'banked', res: r });
+      go({ name: 'banked', res: r });
     });
 
   const resetBalance = () =>
@@ -95,7 +105,7 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
 
   const newGame = () => {
     setGame(null);
-    setView({ name: 'setup' });
+    go({ name: 'setup' });
   };
 
   const frame = {
@@ -119,7 +129,7 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
         res={view.res}
         currency={currency}
         busy={busy}
-        onNext={() => setView({ name: 'play' })}
+        onNext={() => go({ name: 'play' })}
         onCashOut={cashOut}
         onNew={newGame}
         frame={frame}

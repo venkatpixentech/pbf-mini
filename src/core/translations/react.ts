@@ -15,7 +15,7 @@ export function useCoreT() {
 
 /**
  * Typed translator for one game: keys are the game's own dictionary keys plus the shared core keys, checked at
- * compile time. Call once in the game's `i18n/index.ts`:
+ * compile time. Call once in the game's `translations/index.ts`:
  *
  *   import type en from './en';
  *   export const { t, useT } = makeTranslator<typeof en>();

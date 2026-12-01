@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { useCoreT } from 'core/i18n/react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useCoreT } from 'core/translations/react';
 
 type Props = {
   /** Game root class (e.g. 'hol'); game CSS hangs off it. */
@@ -15,6 +15,8 @@ type Props = {
   infoLabel?: string;
   /** Dialogs (intro, tutorial) that cover the whole game. */
   overlays?: ReactNode;
+  /** Smallest playable-unit height in px (the game's UIConfig layout.playMin); sets --pbf-play-min. */
+  playMin?: number;
 };
 
 /**
@@ -27,20 +29,22 @@ type Props = {
  *   landscape  (short, wide containers) stage on the left at full height; header, controls and the
  *              scrolling info on the right.
  *
- * Games set --pbf-play-min / --pbf-play-share and lay out their own stage and controls inside the slots.
+ * Games pass `playMin` from their UIConfig (it sets --pbf-play-min), may set --pbf-play-share in CSS, and lay out
+ * their own stage and controls inside the slots.
  * See styles.css "game layout" and docs/06-RESPONSIVE-GAME-LAYOUT.md.
  */
-export function GameLayout({ className, header, stage, controls, info, infoLabel, overlays }: Props) {
+export function GameLayout({ className, header, stage, controls, info, infoLabel, overlays, playMin }: Props) {
   const t = useCoreT();
+  const style = playMin === undefined ? undefined : ({ '--pbf-play-min': `${playMin}px` } as CSSProperties);
   return (
-    <main className={`pbf-layout${className ? ` ${className}` : ''}`}>
+    <main className={`pbf-layout${className ? ` ${className}` : ''}`} style={style}>
       <section className="pbf-play">
         {header && <div className="pbf-play-head">{header}</div>}
         <div className="pbf-play-stage">{stage}</div>
         {controls && <div className="pbf-play-controls">{controls}</div>}
       </section>
       {info && (
-        <section className="pbf-info" aria-label={infoLabel ?? t('common.info')}>
+        <section className="pbf-info" aria-label={infoLabel ?? t('info')}>
           {info}
         </section>
       )}

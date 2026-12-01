@@ -2,12 +2,14 @@ import type { ComponentType } from 'react';
 
 import type { LaunchParams } from 'core/boot/launchParams';
 import type { QueueOptions } from 'core/boot/loadQueue';
-import type { DictionaryLoader } from 'core/i18n';
 
 /** Session fields every game backend returns from init (the PBF Init core subset, docs/09-BACKEND-INTEGRATION.md). */
 export type CoreInit = { balance: number; currency: string; stakes: number[] };
 
 export type GameScreenProps<Api, Init> = { api: Api; init: Init; launch: LaunchParams };
+
+/** The game's languages (always including 'en') and whether it has its own text in public/assets/<id>/locale/. */
+export type GameTranslations = { languages: readonly string[]; gameText: boolean };
 
 /** An asset the first screen needs: a unique alias and a path relative to the assets root. Renderer-neutral. */
 export type PreloadAsset = { alias: string; src: string };
@@ -38,10 +40,11 @@ export type GameDefinition<Api extends { init(): Promise<Init> }, Init extends C
   /** Renderer hooks the boot runs; omitted for a plain React game. */
   startup?: RendererStartup;
   /**
-   * The game's own translation dictionaries, one dynamic import per language (how translations work: src/core/i18n/index.ts):
-   * `{ en: () => import('./i18n/en') }`. Must include `en`, the fallback. Only the selected language is loaded.
+   * Translations (src/core/translations/index.ts): the languages the game supports and whether it has its own dictionaries.
+   * Shared text is public/assets/common/locale/<lang>.json, the game's is public/assets/<id>/locale/<lang>.json; only the
+   * selected language is fetched. From config/GameConfig.ts (translations).
    */
-  translations?: { en: DictionaryLoader } & Record<string, DictionaryLoader>;
+  translations: GameTranslations;
   /** Assets the first screen needs, loaded during boot by `startup.preload`. Everything else loads on demand. */
   preload: PreloadAsset[];
   createApi(launch: LaunchParams): Api;

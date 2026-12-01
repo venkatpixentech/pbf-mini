@@ -4,6 +4,8 @@ import { StakeChips } from 'core/ui/StakeChips';
 
 import type { InitResponse } from '../api/types';
 import { short } from '../lib';
+import { gameConfig } from '../config/GameConfig';
+import { uiConfig } from '../config/UIConfig';
 import type { LayoutFrame } from '../ui';
 import { Guide } from './Guide';
 
@@ -41,6 +43,7 @@ export function Setup({
   const tooLow = balance < stake;
   return (
     <GameLayout
+      playMin={uiConfig.layout.playMin}
       className="lastmanstanding lms-setup"
       header={frame.header}
       stage={
@@ -103,10 +106,11 @@ export function Setup({
             </ul>
           </section>
           <p className="lms-note">
-            Win all 20 picks to take the top prize of {short(stake * top, currency)} ({top.toLocaleString('en-GB')}x
-            your stake). The rest of the ladder is priced on the fixture list you are dealt.
+            Win all {gameConfig.settings.rounds} picks to take the top prize of {short(stake * top, currency)} (
+            {top.toLocaleString('en-GB')}x your stake). The rest of the ladder is priced on the fixture list you are
+            dealt.
           </p>
-          <Guide />
+          {uiConfig.sections.guide && <Guide />}
           {frame.footer}
         </>
       }

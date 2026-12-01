@@ -6,7 +6,7 @@ import { validatePixiConfig } from '../../../../pixi/GameConfigProxy.ts';
 import { validateCanvas, validateElements } from '../../../../pixi/viewConfig.ts';
 import { accaCrashPixiConfig } from './game.config.ts';
 import { crashCurveConfig as c } from './crashCurve.config.ts';
-import en from '../../i18n/en.ts';
+import en from '../../../../../public/assets/accacrash/locale/en.json' with { type: 'json' };
 
 validateCanvas(c.canvas, 'crashCurve.canvas');
 validateElements(c.elements, 'crashCurve.elements');

@@ -55,7 +55,7 @@ pbf-game-framework/
       boot/                  GameBoot, launchParams, startup marks, loadQueue (+ check), assetUrl
       game/defineGame.ts     the game contract, PreloadAsset, RendererStartup (renderer-neutral boot hooks)
       hooks/                 useRoundEngine (phase sequence; timing comes from server time), useApiMessage (error code to copy)
-      audio/, host/, i18n/, round/, utils/ (LoggerService)
+      audio/, host/, translations/, round/, utils/ (LoggerService)
       services/              RoundEngine, ApiError, money, mockTransport (MOCK), services.check
       ui/                    AppShell, GameLayout, GameHeader, StakeChips
     pixi/                    opt-in canvas layer for Pixi games (may import core/, never the reverse):
@@ -64,7 +64,9 @@ pbf-game-framework/
                              warmup, AnimationServiceProxy, GameConfigProxy, layout, interaction, AssetLoader,
                              DeviceConfigProxy, FPSMeterView, hooks/useStageStatus, wrapper/ (display, Spine, particles, scroll)
     games/<id>/
-      index.ts               defineGame({...}) - the only file the core reads
+      index.ts               defineGame({...}) from config/ - the only file the core reads
+      config/                GameConfig, AssetConfig, SoundLoadConfig, StatesConfig, UIConfig (the game's settings;
+                             screens/ for per-screen configs when needed)
       <Name>Screen.tsx       root screen (React)
       <id>.css               game styles
       api/                   types.ts (contract), mockServer.ts + mockData.ts (MOCK), mockServer.check.ts

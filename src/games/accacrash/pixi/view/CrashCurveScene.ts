@@ -1,11 +1,11 @@
 import { Container, Graphics, type Text } from 'pixi.js';
 
-import { onLanguageChange } from 'core/i18n';
+import { onLanguageChange } from 'core/translations';
 import { type TweenHandle, tween } from 'pixi/AnimationServiceProxy';
 import { buildElements, colorOf } from 'pixi/buildView';
 import type { PixiScene, SceneContext } from 'pixi/scene';
 
-import { t } from '../../i18n';
+import { t } from '../../translations';
 import { crashCurveConfig } from '../config/crashCurve.config';
 
 export type CrashCurveProps = {

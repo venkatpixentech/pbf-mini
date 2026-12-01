@@ -1,12 +1,14 @@
 // npm run new-game <id> "<Game Title>" [-- --scene] [--sound]   (id: lowercase letters and digits only)
-// Creates src/games/<id> with a working placeholder game (mock backend, self-check, screen),
-// registers its self-check in package.json, and formats it. Replace the placeholder play() rules
-// with the real game (docs/03-GAME-DEVELOPMENT-GUIDE.md).
-//   (no flag)  React only: no Pixi, no audio.
+// Creates src/games/<id> with a working placeholder game (mock backend, self-check, screen) and the five config files
+// every game has (config/GameConfig.ts, AssetConfig.ts, SoundLoadConfig.ts, StatesConfig.ts, UIConfig.ts), registers
+// its self-check in package.json, and formats it. Replace the placeholder play() rules with the real game
+// (docs/03-GAME-DEVELOPMENT-GUIDE.md).
+//   (every game) English text in public/assets/<id>/locale/en.json with a typed translator (translations/index.ts).
+//   (no flag)  React only: no Pixi, no audio; SoundLoadConfig declares no sounds.
 //   --scene    adds a Pixi scene: pixi/config/game.config.ts, pixi/config/config.check.ts, pixi/view/<Name>Scene.ts, and the
 //              screen draws it in a <PixiStage critical>. The game's renderer becomes 'pixi'.
-//   --sound    adds audio: sound/sound.config.ts, sound/sound.check.ts, public/assets/<id>/sounds/, and the screen plays sounds
-//              through useSound and shows a React mute button. Works with or without --scene (audio never needs Pixi).
+//   --sound    wires audio: public/assets/<id>/sounds/, SoundLoadConfig is passed to useSound, and the screen plays sounds
+//              and shows a React mute button. Works with or without --scene (audio never needs Pixi).
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -49,13 +51,11 @@ const fill = (text) => text.replaceAll('__ID__', id).replaceAll('__TITLE__', tit
 
 // The optional parts. Each placeholder in the base files below is replaced by its piece when the flag is on, or by nothing.
 const pieces = {
-  __SCENE_IMPORT__: scene ? "import { __ID__PixiConfig } from './pixi/config/game.config';\n" : '',
   __STARTUP_IMPORT__: scene ? "import { pixiStartup } from 'pixi/startup';\n" : '',
   __STARTUP__: scene
     ? '  startup: pixiStartup, // preloads, warms Pixi and waits for the critical stage, all through import()\n'
     : '',
   __RENDERER__: scene ? 'pixi' : 'dom',
-  __PRELOAD__: scene ? '__ID__PixiConfig.preload' : '[]',
   __SOUND_IMPORT__: sound ? "\nimport { useSound, useSoundSettings } from 'core/audio/react';" : '',
   __SCENE_SCREEN_IMPORT__: scene
     ? "import { CanvasFrame } from 'pixi/CanvasFrame';\nimport { PixiStage } from 'pixi/PixiStage';\n"
@@ -63,9 +63,16 @@ const pieces = {
   __LOCAL_IMPORTS__:
     (scene
       ? "import { __ID__Canvas } from './pixi/config/game.config';\nimport { __PASCAL__Scene } from './pixi/view/__PASCAL__Scene';\n"
-      : '') + (sound ? "import { __ID__Sounds } from './sound/sound.config';\n" : ''),
+      : '') + (sound ? "import { soundLoadConfig } from './config/SoundLoadConfig';\n" : ''),
   __SOUND_HOOKS__: sound
-    ? "  // Audio is optional and lazy: useSound loads the sound code and files after the screen, and unlocks on the first tap or key.\n  const sound = useSound(__ID__Sounds, { storageKey: '__ID__.sound' });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
+    ? "  // Audio is optional and lazy: useSound loads the sound code and files after the screen, and unlocks on the first tap or key.\n  const sound = useSound(soundLoadConfig, { storageKey: uiConfig.storage.sound });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
+    : '',
+  __ASSET_HINT__: scene
+    ? '\n// Mark the files the first scene draws with firstScene: true; the boot preloads them before the overlay lifts.'
+    : '',
+  __SOUND_STORAGE__: sound ? "  storage: { sound: 'pbf-__ID__:sound-v1' }, // where the player's mute choice is kept\n" : '',
+  __SOUND_ENTRIES__: sound
+    ? "    // one entry per file (name without extension): public/assets/__ID__/sounds/mp3/<name>.mp3 and ogg/<name>.ogg\n    // { name: 'play', playEvents: ['PLAY'] },\n"
     : '',
   __SOUND_PLAY__: sound ? "      sound?.manager.handle('PLAY');\n" : '',
   __SCENE_STAGE__: scene
@@ -79,27 +86,94 @@ const withPieces = (text) => Object.entries(pieces).reduce((t, [key, value]) => 
 
 const files = {
   'index.ts': `// Game entry: the only file the core reads. Everything else in this folder belongs to the game.
-// Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen.
+// Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen. Identity and
+// assets come from config/ (GameConfig.ts, AssetConfig.ts), the game's source of truth.
+import { firstSceneAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 __STARTUP_IMPORT__import { mockInitError } from 'core/services/mockTransport';
 
 import { createMockServer } from './api/mockServer';
-__SCENE_IMPORT__
+import { assetConfig } from './config/AssetConfig';
+import { gameConfig } from './config/GameConfig';
+
 export default defineGame({
-  id: '__ID__',
-  title: '__TITLE__',
-  // 'pixi' when the first screen has a <PixiStage critical>; 'dom' keeps Pixi out of the boot entirely
-  renderer: '__RENDERER__',
-__STARTUP__  preload: __PRELOAD__, // Pixi assets needed by the first screen
+  id: gameConfig.id,
+  title: gameConfig.title,
+  renderer: gameConfig.renderer,
+  translations: gameConfig.translations, // languages and the game's own text (docs/08-TRANSLATIONS.md)
+__STARTUP__  preload: firstSceneAssets(assetConfig), // the files config/AssetConfig.ts marks firstScene
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
 });
 `,
-  '__ID__.css': `/* GameLayout root: the smallest height the game can be played in (see docs/06-RESPONSIVE-GAME-LAYOUT.md) */
-.__ID__ {
-  --pbf-play-min: 320px;
-}
+  'config/GameConfig.ts': `// __TITLE__: identity and game settings. index.ts registers the game with the shared boot from this file.
+import type { GameConfig } from '../../../core/config/gameConfig.ts';
+
+export const gameConfig = {
+  id: '__ID__',
+  title: '__TITLE__',
+  version: '0.1.0',
+  // 'pixi' when the first screen has a <PixiStage critical>; 'dom' keeps Pixi out of the build entirely
+  renderer: '__RENDERER__',
+  // English only to start; add a language by adding public/assets/common/locale/<lang>.json and
+  // public/assets/__ID__/locale/<lang>.json and listing it here
+  translations: { languages: ['en'], gameText: true },
+  // settings the screens share; outcomes, prices and the balance always come from the API
+  settings: {},
+} as const satisfies GameConfig;
+`,
+  'config/AssetConfig.ts': `// __TITLE__: every local file the game loads, under public/assets (its own __ID__/... or the shared common/...).
+// The build fails when a declared file is missing.__ASSET_HINT__
+import type { AssetConfig } from '../../../core/config/gameConfig.ts';
+
+export const assetConfig = {
+  assets: [],
+} satisfies AssetConfig;
+`,
+  'config/SoundLoadConfig.ts': `// __TITLE__: sound files and playback mappings (core/audio). An empty list means a silent game.
+import type { SoundLoadConfig } from '../../../core/config/gameConfig.ts';
+
+export const soundLoadConfig = {
+  soundPath: '__ID__/sounds/',
+  soundFiles: [
+__SOUND_ENTRIES__  ],
+} satisfies SoundLoadConfig;
+`,
+  'config/StatesConfig.ts': `// __TITLE__: the states the screen shows and the moves between them. The screen refuses any other move.
+// The mock API decides every outcome and balance; these states only follow its answers.
+import { defineStates } from '../../../core/config/gameConfig.ts';
+
+export const statesConfig = defineStates({
+  initial: 'ready',
+  states: {
+    ready: { next: ['playing'] },
+    playing: { next: ['result', 'ready'] }, // the API answered, or the call failed
+    result: { next: ['playing'] },
+  },
+});
+
+export type __PASCAL__State = keyof typeof statesConfig.states;
+`,
+  'config/UIConfig.ts': `// __TITLE__: what the React screen reads.
+import type { UIConfig } from '../../../core/config/gameConfig.ts';
+
+export const uiConfig = {
+  // the smallest height the game can be played in (docs/06-RESPONSIVE-GAME-LAYOUT.md)
+  layout: { playMin: 320 },
+  // optional parts of the screen, e.g. { rules: true }
+  sections: {},
+__SOUND_STORAGE__} satisfies UIConfig;
+`,
+  'translations/index.ts': `// Typed translator for __TITLE__: keys are this game's dictionary (public/assets/__ID__/locale/en.json) plus the
+// shared keys. useT() for React components, t for other code.
+import { makeTranslator } from 'core/translations/react';
+
+import type en from '../../../../public/assets/__ID__/locale/en.json';
+
+export const { t, useT } = makeTranslator<typeof en>();
+`,
+  '__ID__.css': `/* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 .__ID__-stage {
   height: 100%;
   display: grid;
@@ -122,6 +196,7 @@ __STARTUP__  preload: __PRELOAD__, // Pixi assets needed by the first screen
 
 import { useState } from 'react';
 __SOUND_IMPORT__
+import { canMove } from 'core/config/gameConfig';
 import type { GameScreenProps } from 'core/game/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
 __SCENE_SCREEN_IMPORT__import { formatMoney } from 'core/services/money';
@@ -130,6 +205,9 @@ import { GameLayout } from 'core/ui/GameLayout';
 import { StakeChips } from 'core/ui/StakeChips';
 
 import type { InitResponse, PlayResponse, __PASCAL__Api } from './api/types';
+import { type __PASCAL__State, statesConfig } from './config/StatesConfig';
+import { uiConfig } from './config/UIConfig';
+import { useT } from './translations';
 __LOCAL_IMPORTS__
 const ERROR_TEXT: Record<string, string> = {
   INSUFFICIENT_BALANCE: 'Not enough balance for that stake.',
@@ -144,15 +222,27 @@ export function __PASCAL__Screen({ api, init }: GameScreenProps<__PASCAL__Api, I
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<PlayResponse | null>(null);
   const { message, setMessage, fail } = useApiMessage(ERROR_TEXT);
+  const t = useT(); // text from public/assets/__ID__/locale/<lang>.json
+  // the states of config/StatesConfig.ts: a move the config does not list is refused (and logged)
+  const [, setState] = useState<__PASCAL__State>(statesConfig.initial);
+  const go = (next: __PASCAL__State) =>
+    setState((current) => {
+      if (canMove(statesConfig, current, next)) return next;
+      console.error(\`[__ID__] move \${current} -> \${next} is not in StatesConfig\`);
+      return current;
+    });
 __SOUND_HOOKS__
   const play = async () => {
     setBusy(true);
     setMessage(null);
+    go('playing');
     try {
       const r = await api.play(stake);
       setBalance(r.balance);
       setLast(r);
+      go('result');
 __SOUND_PLAY__    } catch (e) {
+      go('ready');
       fail(e);
     } finally {
       setBusy(false);
@@ -164,12 +254,13 @@ __SOUND_PLAY__    } catch (e) {
   return (
     <GameLayout
       className="__ID__"
+      playMin={uiConfig.layout.playMin}
       header={<GameHeader title="__TITLE__" balance={balance} currency={currency} />}
       stage={
         <div className="__ID__-stage">
 __SCENE_STAGE__          {last && (
             <p className={\`__ID__-result \${last.won ? 'won' : 'lost'}\`} role="status">
-              {last.won ? \`You won \${formatMoney(last.payout, currency)}\` : 'No win this time'}
+              {last.won ? t('won', { amount: formatMoney(last.payout, currency) }) : t('lost')}
             </p>
           )}
         </div>
@@ -178,12 +269,12 @@ __SCENE_STAGE__          {last && (
         <>
           <StakeChips stakes={stakes} value={stake} onChange={setStake} currency={currency} disabled={busy} />
           <button className="pbf-btn" disabled={busy} onClick={play}>
-            {busy ? 'Playing...' : 'Play'}
+            {busy ? t('playing') : t('play')}
           </button>
           {message && <p className="pbf-footer-note">{message}</p>}
 __SOUND_BUTTON__        </>
       }
-      info={<p className="pbf-footer-note">Mock backend: outcomes and balance are simulated. 18+</p>}
+      info={<p className="pbf-footer-note">{t('mockNote')}</p>}
     />
   );
 }
@@ -292,8 +383,11 @@ if (scene) {
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 import type { CanvasConfig, ElementConfig } from 'pixi/viewConfig';
 
+import { firstSceneAssets } from '../../../../core/config/gameConfig.ts';
+import { assetConfig } from '../../config/AssetConfig.ts';
+
 export const __ID__PixiConfig = {
-  preload: [], // critical assets of the first screen, for example { alias: 'badges', src: '__ID__/images/badges.json' }
+  preload: firstSceneAssets(assetConfig), // the files config/AssetConfig.ts marks firstScene
   design: { width: 720, height: 360, fit: 'contain' },
 } satisfies PixiGameConfig;
 
@@ -367,41 +461,7 @@ export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
     'const createScene = () => new __PASCAL__Scene();\n\n/** Placeholder screen:',
   );
 }
-if (sound) {
-  files['sound/sound.config.ts'] =
-    `// Sounds for __TITLE__ (core/audio, loaded lazily by useSound; React owns the controls). Each entry is a file name without its
-// extension: put <name>.mp3 in public/assets/__ID__/sounds/mp3/ and <name>.ogg in .../ogg/. The screen reports events with
-// sound.manager.handle('PLAY'); an entry plays on the events in playEvents. Add the real sounds below.
-import type { SoundGameConfig } from 'core/audio/SoundConfig';
-
-export const __ID__Sounds = {
-  soundPath: '__ID__/sounds/',
-  soundFiles: [
-    // { name: 'play', playEvents: ['PLAY'] },
-  ],
-} satisfies SoundGameConfig;
-`;
-  files['sound/sound.check.ts'] =
-    `// Self-check: node --experimental-strip-types --no-warnings src/games/__ID__/sound/sound.check.ts
-// The sound config is valid and every file it names exists in both formats.
-import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-
-import { validateSoundConfig } from '../../../core/audio/SoundConfig.ts';
-import { __ID__Sounds } from './sound.config.ts';
-
-validateSoundConfig(__ID__Sounds, '__ID__Sounds');
-for (const s of __ID__Sounds.soundFiles) {
-  if (s.langEnabled) continue; // per-language variants are named <name><language>
-  for (const ext of ['mp3', 'ogg']) {
-    const path = __ID__Sounds.soundPath + ext + '/' + s.name + '.' + ext;
-    assert.ok(existsSync(new URL('../../../../public/assets/' + path, import.meta.url)), 'missing sound file: ' + path);
-  }
-}
-
-console.log('__ID__ sound.check: ok');
-`;
-}
+// (sound files named in config/SoundLoadConfig.ts are checked, with the declared assets, by scripts/check-configs.ts)
 
 for (const [name, content] of Object.entries(files)) {
   const path = `${dir}/${fill(name)}`;
@@ -412,6 +472,16 @@ for (const [name, content] of Object.entries(files)) {
 // the game's own art folder (shared art stays in public/assets/common)
 mkdirSync(`public/assets/${id}`, { recursive: true });
 writeFileSync(`public/assets/${id}/.gitkeep`, '');
+// the game's English text (flat camelCase keys, no prefix); other languages go next to it as <lang>.json
+mkdirSync(`public/assets/${id}/locale`, { recursive: true });
+const english = {
+  play: 'Play',
+  playing: 'Playing...',
+  won: 'You won {amount}',
+  lost: 'No win this time',
+  mockNote: 'Mock backend: outcomes and balance are simulated. 18+',
+};
+writeFileSync(`public/assets/${id}/locale/en.json`, `${JSON.stringify(english, null, 2)}\n`);
 if (sound) for (const ext of ['mp3', 'ogg']) mkdirSync(`public/assets/${id}/sounds/${ext}`, { recursive: true });
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -419,7 +489,6 @@ const registerCheck = (file) =>
   (pkg.scripts.check += ` && node --experimental-strip-types --no-warnings ${dir}/${file}`);
 registerCheck('api/mockServer.check.ts');
 if (scene) registerCheck('pixi/config/config.check.ts');
-if (sound) registerCheck('sound/sound.check.ts');
 writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
 
 execSync(`npx eslint --fix ${dir}`, { stdio: 'inherit' });
@@ -427,4 +496,4 @@ console.log(`
 Created ${dir}. Next:
   npm run dev -- ${id}      open the placeholder game
   npm run check             structure rules + this game's mock backend self-check
-Then replace the placeholder play() rules and screen (docs/03-GAME-DEVELOPMENT-GUIDE.md).${scene ? `\nScene: edit pixi/config/game.config.ts and pixi/view/${Pascal}Scene.ts.` : ''}${sound ? `\nSound: add files under public/assets/${id}/sounds/{mp3,ogg}/ and list them in sound/sound.config.ts.` : ''}`);
+Then replace the placeholder play() rules and screen (docs/03-GAME-DEVELOPMENT-GUIDE.md).${scene ? `\nScene: edit pixi/config/game.config.ts and pixi/view/${Pascal}Scene.ts.` : ''}${sound ? `\nSound: add files under public/assets/${id}/sounds/{mp3,ogg}/ and list them in config/SoundLoadConfig.ts.` : ''}`);

@@ -14,7 +14,7 @@ sequenceDiagram
     participant HTML as index.html
     participant Main as src/main.tsx
     participant Boot as GameBoot.tsx
-    participant Core as core/i18n & core/boot
+    participant Core as core/translations & core/boot
     participant Screen as game/loadScreen()
     participant Stage as PixiStage (critical)
 
@@ -24,7 +24,7 @@ sequenceDiagram
     Main->>Boot: Mounts <GameBoot game={@game} />
     par Parallel Pre-flight Jobs
         Boot->>Core: Read URL launch parameters
-        Boot->>Core: Initialize i18n dictionaries (core + game)
+        Boot->>Core: Initialize translations dictionaries (core + game)
         Boot->>Core: Load critical typography fonts (with timeout)
         Boot->>Core: Warm GPU renderer (probe WebGL in background)
         Boot->>Core: Preload critical stage assets via loadQueue
@@ -54,7 +54,7 @@ The single HTML file for every game built on the framework:
   - `dev`: Starts the Vite dev server for a specified game (e.g. `npm run dev -- higherlower`).
   - `build`: Types checks with `tsc --noEmit` and bundles the target game into static assets.
   - `typecheck`: Checks both `src` and end-to-end test files (`tsc --noEmit -p tests/tsconfig.json`).
-  - `check`: Runs the entire suite of Node-native self-checks (`.check.ts`) across core services, view configurations, queues, i18n, round tracking, and game backends.
+  - `check`: Runs the entire suite of Node-native self-checks (`.check.ts`) across core services, view configurations, queues, translations, round tracking, and game backends.
   - `check:games`: Enforces strict modularity and boundary rules on all folders in `src/games/`.
   - `new-game`: CLI scaffolding tool to generate a new game template.
   - `test:e2e`: Runs Playwright tests against production builds.
@@ -139,16 +139,16 @@ Instruments startup performance:
 
 ### [`GameBoot.tsx`](src/core/boot/GameBoot.tsx)
 The master orchestrator:
-- Loads i18n dictionaries, fonts, assets, backend session, and game screen code in parallel.
+- Loads translations dictionaries, fonts, assets, backend session, and game screen code in parallel.
 - Shows progressive loading bar with percentage.
 - Guards against StrictMode double-mounting via `initOnce`.
 - Surfaces user-friendly blocking error screens on `ApiError` or `BootFailure` (`MAINTENANCE`, `SESSION_EXPIRED`, `SESSION_INVALID`, `TIMEOUT`, `ASSETS_FAILED`).
 
 ---
 
-## 5. 📁 `src/core/i18n/` — Internationalization & Translations
+## 5. 📁 `src/core/translations/` — Internationalization & Translations
 
-### [`index.ts`](src/core/i18n/index.ts)
+### [`index.ts`](src/core/translations/index.ts)
 Framework translation store:
 - Supports language fallback to English (`en`).
 - Handles parameter interpolation (e.g. `translate('score.text', { points: 5 })` replacing `{points}`).
@@ -156,21 +156,21 @@ Framework translation store:
 - Automatically synchronizes currency formatting locale via `setMoneyLocale(locale)`.
 - Emits console warnings for missing translation keys in development.
 
-### [`en.ts`](src/core/i18n/en.ts)
+### [`en.ts`](src/core/translations/en.ts)
 Core dictionary providing default translations for the bootloader, buttons (Reload, Lobby), common error messages, and UI labels.
 
-### [`react.ts`](src/core/i18n/react.ts)
+### [`react.ts`](src/core/translations/react.ts)
 React hooks and helpers:
 - `useLanguage()`: Subscribes components to language changes via `useSyncExternalStore`.
 - `useCoreT()`: Returns a translation function for core keys.
 - `makeTranslator<GameDictionary>()`: Factory that generates strongly typed `t` and `useT` helpers for game-specific dictionaries.
 
-### [`pseudo.ts`](src/core/i18n/pseudo.ts)
+### [`pseudo.ts`](src/core/translations/pseudo.ts)
 Pseudo-localization engine (`xx` language):
 - Replaces standard characters with accented glyphs (`[Áḅç~]`) and expands string length by ~30% while preserving `{placeholder}` tags.
 - Allows visual verification of UI layout overflow and missing translation keys without needing full translations.
 
-### [`i18n.check.ts`](src/core/i18n/i18n.check.ts)
+### [`translations.check.ts`](src/core/translations/translations.check.ts)
 Node self-check testing translation lookups, missing key fallbacks, variable substitutions, live language switching, and pseudo-localization generation.
 
 ---
@@ -264,7 +264,7 @@ Defines `ApiError<Code>` and the standard `SessionErrorCode` union (`'SESSION_IN
 Currency and monetary calculations:
 - `roundMoney`: Epsilon-guarded rounding to 2 decimal places.
 - `compareMoney`: Safe delta comparison to avoid floating-point inaccuracies.
-- `formatMoney`: Formats values using `Intl.NumberFormat`, synchronized with the active i18n locale via `setMoneyLocale`.
+- `formatMoney`: Formats values using `Intl.NumberFormat`, synchronized with the active translations locale via `setMoneyLocale`.
 
 ### [`RoundEngine.ts`](src/core/services/RoundEngine.ts)
 Pure state machine for timed client phases:
@@ -310,7 +310,7 @@ Defines the `GameDefinition<Api, Init>` contract:
 - `id`: Unique lowercase identifier.
 - `title`: Display title.
 - `renderer`: `'pixi'` (enables renderer warm-up and canvas handshake) or `'dom'` (pure HTML/CSS).
-- `translations`: Map of dictionary loaders (`{ en: () => import('./i18n/en') }`).
+- `translations`: Map of dictionary loaders (`{ en: () => import('./translations/en') }`).
 - `preload`: Array of textures loaded prior to initial render.
 - `createApi(launch)`: Factory returning the API client instance.
 - `loadScreen()`: Dynamic import returning the root React screen component.
@@ -330,11 +330,11 @@ graph TD
         AU[assetUrl.ts]
     end
 
-    subgraph I18N["core/i18n"]
-        I18N_IDX[index.ts store]
-        I18N_REACT[react.ts hooks]
-        I18N_PSEUDO[pseudo.ts xx-lang]
-        I18N_EN[en.ts core dict]
+    subgraph TRANSLATIONS["core/translations"]
+        TRANSLATIONS_IDX[index.ts store]
+        TRANSLATIONS_REACT[react.ts hooks]
+        TRANSLATIONS_PSEUDO[pseudo.ts xx-lang]
+        TRANSLATIONS_EN[en.ts core dict]
     end
 
     subgraph Round["core/round"]
@@ -373,14 +373,14 @@ graph TD
     GB --> LQ
     GB --> SU
     GB --> AU
-    GB --> I18N_IDX
+    GB --> TRANSLATIONS_IDX
     GB --> WARM
     GB --> AS
 
-    I18N_IDX --> MONEY
-    I18N_IDX --> I18N_EN
-    I18N_IDX --> I18N_PSEUDO
-    I18N_REACT --> I18N_IDX
+    TRANSLATIONS_IDX --> MONEY
+    TRANSLATIONS_IDX --> TRANSLATIONS_EN
+    TRANSLATIONS_IDX --> TRANSLATIONS_PSEUDO
+    TRANSLATIONS_REACT --> TRANSLATIONS_IDX
 
     PS --> SCENE
     PS --> SA
