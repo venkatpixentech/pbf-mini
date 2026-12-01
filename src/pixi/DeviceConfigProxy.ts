@@ -1,4 +1,4 @@
-// DeviceConfigProxy: adapted from the legacy framework's corelib/models/DeviceConfigProxy.ts (kept in legacy/corelib).
+// DeviceConfigProxy: adapted from the legacy framework's corelib/models/DeviceConfigProxy.ts.
 // Same names (DeviceProxy, readDevice, config, stageScale, isDesktop, isDevice, checkOrientation). What changed: the numbers
 // are worked out by the pure `deviceConfig` (DeviceConfigStep.ts, checked in Node); AbstractProxy, the host name, the IE11
 // flag and the Vite env check are gone; the pixel ratio is the real ratio capped at 2 (the legacy code forced 2); and the

@@ -1,4 +1,4 @@
-// PixContainer: adapted from the legacy framework's corelib/pixiwrapper/PixContainer.ts (kept in legacy/corelib). The legacy class extended BaseView (config-built children and resize listeners that were never removed; not carried, see the capability matrix). This one is a plain Container that keeps `configData` and reports its drawn size.
+// PixContainer: adapted from the legacy framework's corelib/pixiwrapper/PixContainer.ts. The legacy class extended BaseView (config-built children and resize listeners that were never removed; not carried, see the capability matrix). This one is a plain Container that keeps `configData` and reports its drawn size.
 import { Container } from 'pixi.js';
 
 export class PixContainer extends Container {

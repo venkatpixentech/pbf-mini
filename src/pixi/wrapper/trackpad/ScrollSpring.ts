@@ -1,4 +1,4 @@
-// ScrollSpring: adapted from the legacy framework's corelib/pixiwrapper/ScrollSpring.ts (kept in legacy/corelib). Unchanged physics; fields initialised.
+// ScrollSpring: adapted from the legacy framework's corelib/pixiwrapper/ScrollSpring.ts. Unchanged physics; fields initialised.
 import { Spring } from './Spring';
 
 export default class ScrollSpring {

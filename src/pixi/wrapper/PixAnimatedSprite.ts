@@ -1,4 +1,4 @@
-// PixAnimatedSprite: adapted from the legacy framework's corelib/pixiwrapper/PixAnimatedSprite.ts (kept in legacy/corelib). Same members and the REPEAT_ANIMATION_COMPLETED event. The legacy GameProxy.config.globalAnimSpeed is the `animationSpeed` of the sprite's own config (default 1): there is no global bag in the new core.
+// PixAnimatedSprite: adapted from the legacy framework's corelib/pixiwrapper/PixAnimatedSprite.ts. Same members and the REPEAT_ANIMATION_COMPLETED event. The legacy GameProxy.config.globalAnimSpeed is the `animationSpeed` of the sprite's own config (default 1): there is no global bag in the new core.
 import { AnimatedSprite, type Texture } from 'pixi.js';
 
 export class PixAnimatedSprite extends AnimatedSprite {

@@ -1,4 +1,4 @@
-// SlidingNumber: adapted from the legacy framework's corelib/pixiwrapper/SlidingNumber.ts (kept in legacy/corelib). Unchanged physics; the active ease may be null.
+// SlidingNumber: adapted from the legacy framework's corelib/pixiwrapper/SlidingNumber.ts. Unchanged physics; the active ease may be null.
 import ScrollSpring from './ScrollSpring';
 
 export interface SlidingNumberOptions {

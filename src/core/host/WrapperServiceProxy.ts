@@ -1,4 +1,4 @@
-// WrapperServiceProxy: adapted from the legacy framework's corelib/models/WrapperServiceProxy.ts (kept in legacy/corelib). The same
+// WrapperServiceProxy: adapted from the legacy framework's corelib/models/WrapperServiceProxy.ts. The same
 // bridge between a game and the page that hosts it: `connect` is the legacy readURLParams (it installs the `message` listener and
 // starts the handshake), `postDataToWrapper` posts to the host, and the send* methods and the host's messages keep the legacy names
 // for the generic parts (CANVAS_READY, UPDATE_BALANCE, TOGGLE_SOUND, SHOW_POPUP, SHOW_SNACKBAR, progress, client ready, app height,

@@ -1,4 +1,4 @@
-// SoundManager: adapted from the legacy framework's corelib/sound/SoundManager.ts (kept in legacy/corelib). Same job and config
+// SoundManager: adapted from the legacy framework's corelib/sound/SoundManager.ts. Same job and config
 // (a sound's `playEvents`, `stopEvents` and `matchParam` decide what an event plays or stops), same method names
 // (addEvents, onSoundPlayEvent, onSoundStopEvent). What changed: the legacy manager subscribed to a global event bus
 // (EventHandler) when it was built. Here the screen already receives every typed scene event and owns the game's state, so it calls

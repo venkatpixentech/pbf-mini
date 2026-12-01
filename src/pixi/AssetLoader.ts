@@ -1,4 +1,4 @@
-// AssetLoader: adapted from the legacy framework's corelib/models/services/AssetLoader.ts (kept in legacy/corelib).
+// AssetLoader: adapted from the legacy framework's corelib/models/services/AssetLoader.ts.
 // Kept from it: the asset kinds (images, atlases, sequences, fonts, bitmap fonts), `{res}` asset variants from DeviceProxy,
 // named bundles, the "unknown bundle" error, FontFace loading for canvas fonts, and the rule that a failed load is never
 // remembered as loaded. Changed, and why:

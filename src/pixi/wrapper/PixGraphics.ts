@@ -1,4 +1,4 @@
-// PixGraphics: adapted from the legacy framework's corelib/pixiwrapper/PixGraphics.ts (kept in legacy/corelib). Same members.
+// PixGraphics: adapted from the legacy framework's corelib/pixiwrapper/PixGraphics.ts. Same members.
 import { Graphics } from 'pixi.js';
 
 export class PixGraphics extends Graphics {

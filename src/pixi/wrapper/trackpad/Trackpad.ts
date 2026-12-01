@@ -1,4 +1,4 @@
-// Trackpad: adapted from the legacy framework's corelib/pixiwrapper/Trackpad.ts (kept in legacy/corelib). Unchanged physics; fields initialised.
+// Trackpad: adapted from the legacy framework's corelib/pixiwrapper/Trackpad.ts. Unchanged physics; fields initialised.
 import { Point, Rectangle } from 'pixi.js';
 import { ConstrainEase, SlidingNumber } from './SlidingNumber';
 

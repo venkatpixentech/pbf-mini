@@ -1,4 +1,4 @@
-// PixSprite: adapted from the legacy framework's corelib/pixiwrapper/PixSprite.ts (kept in legacy/corelib). Same members; the `name` field is gone (Pixi 8 has `label`) and the import points at the new UIUtilService.
+// PixSprite: adapted from the legacy framework's corelib/pixiwrapper/PixSprite.ts. Same members; the `name` field is gone (Pixi 8 has `label`) and the import points at the new UIUtilService.
 import { Sprite, type Texture } from 'pixi.js';
 
 import { UIUtil } from '../UIUtilService';

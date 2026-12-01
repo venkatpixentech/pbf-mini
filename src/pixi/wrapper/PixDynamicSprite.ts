@@ -1,4 +1,4 @@
-// PixDynamicSprite: adapted from the legacy framework's corelib/pixiwrapper/PixDynamicSprite.ts (kept in legacy/corelib). Same members
+// PixDynamicSprite: adapted from the legacy framework's corelib/pixiwrapper/PixDynamicSprite.ts. Same members
 // (showImage, updateImage, cleanUpGPU, getWidth, getHeight, the IMAGE_LOADED event, the bounding rectangle with `isForced`); changed, and why:
 //  - Loading: each URL is a lease on the shared asset registry machinery (AssetRegistry.ts, key = URL), so two sprites showing the same
 //    image share one request and the last release unloads it. The legacy sprite called Assets.load directly and kept the texture for good.

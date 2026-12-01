@@ -1,4 +1,4 @@
-// UIUtilService: adapted from the legacy framework's corelib/utils/UIUtilService.ts (kept in legacy/corelib), trimmed to what
+// UIUtilService: adapted from the legacy framework's corelib/utils/UIUtilService.ts, trimmed to what
 // objects drawn inside a canvas need: textures, sprites, text (translated, shrunk to a width or line count, per-language size),
 // bitmap text, animation frame lists and shapes. Same names and the same config fields as the legacy helpers.
 // Not carried, and why:

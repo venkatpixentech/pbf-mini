@@ -16,7 +16,7 @@
 //     `import type`, import() or `export ... from`. src/pixi may import src/core, never the reverse. The detector
 //     proves itself on planted violations before it runs (a negative test), so a broken pattern fails the check.
 // 11. the Spine runtime is never imported statically, and only pixi/wrapper/SpineRuntime.ts may import() it  [Phase 2]
-// 12. nothing under src or tests imports legacy/, the temporary reference copy of the old framework  [Phase 3]
+// 12. nothing under src or tests imports legacy/ (the old framework's reference copy, now removed; this keeps it out)  [Phase 3]
 // 13. src/core/audio never imports Pixi  [Phase 5] (now covered by 10, which holds for all of src/core)
 // 14. the boot never imports core/audio or core/host statically  [Phase 5]
 // 15. src/core/host never posts a message to "*"  [Phase 6]
@@ -197,11 +197,11 @@ for (const f of walk(resolve('src')).filter((x) => /\.(ts|tsx)$/.test(x)))
       );
   }
 
-// 12. nothing under src or tests imports legacy/ (the temporary copy of the old framework, kept as a reference only)
+// 12. nothing under src or tests imports legacy/ (the old framework's reference copy was removed; it must not come back as a dependency)
 for (const f of [...walk(resolve('src')), ...walk(resolve('tests'))].filter((x) => /\.(ts|tsx|mjs)$/.test(x)))
   for (const m of stripComments(text(f)).matchAll(IMPORT_SPEC))
     if (/(^|\/)legacy\//.test(m[1]))
-      problems.push(`${rel(f)}: imports "${m[1]}" (legacy/ is a reference copy: adapt the file into src/core instead)`);
+      problems.push(`${rel(f)}: imports "${m[1]}" (legacy code is adapted into src/core or src/pixi, never imported)`);
 
 // 13. src/core/audio is renderer-independent (a DOM game can have sound): enforced by rule 10 for all of src/core.
 

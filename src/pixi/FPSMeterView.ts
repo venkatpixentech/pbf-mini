@@ -1,4 +1,4 @@
-// FPSMeterView: adapted from the legacy framework's corelib/pixiwrapper/FPSMeterView.ts (kept in legacy/corelib). Same readout ("FPS : n",
+// FPSMeterView: adapted from the legacy framework's corelib/pixiwrapper/FPSMeterView.ts. Same readout ("FPS : n",
 // green above 50, red below 30, yellow between). Changed, and why:
 //  - It is a development aid: it reads the stage's own ticker (not Ticker.shared) and removes its callback on destroy; the legacy one never did.
 //  - `showFpsMeter` only creates it in a dev build and when the URL has `?fps=1`, so a production build never contains the meter

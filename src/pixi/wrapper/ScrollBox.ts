@@ -1,4 +1,4 @@
-// ScrollBox: adapted from the legacy framework's corelib/pixiwrapper/ScrollBox.ts (kept in legacy/corelib). Same options, methods (addItems, removeItems, scrollTo, scrollToPosition, scrollTop, scrollBottom, isItemVisible, resize) and signals (onScroll, onProximityChange). Changes: `typed-signals` is replaced by a local Signal (no dependency); it can be driven by the stage's ticker (`options.ticker`), so a paused stage stops momentum; strict-mode typing. Use it for a strip or list drawn inside a scene; page scrolling and page lists stay React.
+// ScrollBox: adapted from the legacy framework's corelib/pixiwrapper/ScrollBox.ts. Same options, methods (addItems, removeItems, scrollTo, scrollToPosition, scrollTop, scrollBottom, isItemVisible, resize) and signals (onScroll, onProximityChange). Changes: `typed-signals` is replaced by a local Signal (no dependency); it can be driven by the stage's ticker (`options.ticker`), so a paused stage stops momentum; strict-mode typing. Use it for a strip or list drawn inside a scene; page scrolling and page lists stay React.
 import {
   ColorSource,
   Container,

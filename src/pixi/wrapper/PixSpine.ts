@@ -1,4 +1,4 @@
-// PixSpine: adapted from the legacy framework's corelib/pixiwrapper/PixSpine.ts (kept in legacy/corelib). Same class,
+// PixSpine: adapted from the legacy framework's corelib/pixiwrapper/PixSpine.ts. Same class,
 // member names (`configData`, `anchor`, `spineAnim`) and calls (setAnimationSpeed, setSkin, prepareAnimation,
 // playAnimation, playReverseAnimation, stopAnimation, getWidth, getHeight, removeEventListners). What changed, and why:
 //  - Pixi 8 and the lazy runtime: `@pixi/spine-pixi` is never imported statically, so the object is built by the async

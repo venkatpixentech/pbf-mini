@@ -1,4 +1,4 @@
-// Spring: adapted from the legacy framework's corelib/pixiwrapper/Spring.ts (kept in legacy/corelib). Unchanged physics; the options are stored fully defaulted.
+// Spring: adapted from the legacy framework's corelib/pixiwrapper/Spring.ts. Unchanged physics; the options are stored fully defaulted.
 export interface SpringOptions {
   max?: number;
   damp?: number;

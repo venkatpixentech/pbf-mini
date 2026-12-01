@@ -1,4 +1,4 @@
-// PixBMPText: adapted from the legacy framework's corelib/pixiwrapper/PixBMPText.ts (kept in legacy/corelib). Same members; typed as Pixi 8 TextOptions. The bitmap font must be loaded first (AssetLoader kind `bmpfont`).
+// PixBMPText: adapted from the legacy framework's corelib/pixiwrapper/PixBMPText.ts. Same members; typed as Pixi 8 TextOptions. The bitmap font must be loaded first (AssetLoader kind `bmpfont`).
 import { BitmapText, type TextOptions } from 'pixi.js';
 
 export class PixBMPText extends BitmapText {

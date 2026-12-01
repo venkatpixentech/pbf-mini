@@ -1,4 +1,4 @@
-// List: adapted from the legacy framework's corelib/pixiwrapper/List.ts (kept in legacy/corelib). Same layout options (horizontal, vertical, padding, margin); strict-mode typing only.
+// List: adapted from the legacy framework's corelib/pixiwrapper/List.ts. Same layout options (horizontal, vertical, padding, margin); strict-mode typing only.
 import { Container, ContainerChild } from 'pixi.js';
 
 export type ListType = 'horizontal' | 'vertical';

@@ -1,4 +1,4 @@
-// SoundServiceProxy: adapted from the legacy framework's corelib/sound/SoundServiceProxy.ts (kept in legacy/corelib). Same
+// SoundServiceProxy: adapted from the legacy framework's corelib/sound/SoundServiceProxy.ts. Same
 // names and behaviour (loadSounds, playSound, stopSound, sfxState, ambientState, muteAllSounds, unmuteAllSounds, checkToMute,
 // checkToUnmute, resumeAmbientSound; sound effects and exclusive ambient tracks; retrigger stops the old instance; fades; per-language
 // files) on Web Audio instead of Howler. What changed, and why:
