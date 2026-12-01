@@ -183,8 +183,9 @@ export const cardRevealConfig = {
     { alias: 'statCreativity', src: 'common/icon/creativity.svg' },
     { alias: 'statDefence', src: 'common/icon/defence.svg' },
   ],
-  /** Where the two cards sit: spacing from the centre and how far they may fill the canvas before scaling down. */
-  layout: { gap: 0.7, fitWidth: 2.6, fitHeight: 1.2 },
+  /** Where the two cards sit: spacing from the centre, how far they may fill the canvas, and the largest scale
+   *  (above 1 on laptops and desktops, where the card area is large; card text is drawn at that scale, so it stays sharp). */
+  layout: { gap: 0.7, fitWidth: 2.6, fitHeight: 1.2, maxScale: 1.8 },
   /** Reveal sequence, in milliseconds from the start: flip, badge, name, position, team, stats, tier, OVR roll. */
   timings: {
     flipMs: 450,

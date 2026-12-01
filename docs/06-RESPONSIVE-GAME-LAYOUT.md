@@ -7,11 +7,38 @@ layout, how each game uses it, the test results and what is left.
 
 ## App frame
 
-`src/core/ui/AppShell.tsx` + `styles.css` (`.app-shell`, `.app-frame`), same sizing rules as PBF's own
-shell: on desktop a centred phone-width column, `45vh` wide (`55vh` when the window is under 780 px tall),
-at most 480 px, over the desktop background (loaded after playable, see doc 05); full width at 768 px and
-below and on landscape phones (height under 540 px). Pixi stages are transparent so the PBF gradient shows
-through. The frame carries no product logo: it is shared by every game on the framework.
+`src/core/ui/AppShell.tsx` + `styles.css` (`.app-shell`, `.app-frame`):
+
+| Window | Frame |
+|---|---|
+| 768 px wide or less, or landscape under 540 px tall (phones) | full width |
+| 769 to 899 px wide, or under 560 px tall (small windows) | centred phone-width column, `45vh` wide (`55vh` under 780 px tall), at most 480 px |
+| 900 x 560 and larger (laptops and desktops) | full width up to `--pbf-desktop-max` (default 1600 px) |
+
+The shell uses a solid background around a frame narrower than the window. Pixi
+stages are transparent so the PBF gradient shows through. The frame carries no product logo: it is shared by every
+game on the framework.
+
+The layout inside the frame follows the frame's own size (container queries on `pbf-frame`), never the window: a
+360 px operator iframe in a desktop browser gets the compact layout.
+
+## Wide layout (laptops and desktops)
+
+When the frame is at least 900 x 560, `GameLayout` switches to its wide tier (`styles.css` "wide tier"): the header
+runs across the top, the stage takes the left column at full height, and the side column (`--pbf-side`, default
+`clamp(320px, 30cqw, 420px)`) holds the controls above the info section. Controls never scroll; on shorter laptops
+the info section (history, feeds, details) scrolls on its own. Games tune the side column and their own sizes in a
+wide block of their CSS:
+
+| Game | Wide layout |
+|---|---|
+| Higher or Lower | cards grow with the stage (`cardReveal.config.ts` `layout.maxScale`, card text redrawn at that scale), captions over each card; stake, markets and cash-out together in the side column; intro and tutorial in a 440 px column |
+| Acca Crash | side column `clamp(440px, 36cqw, 540px)` so both bet panels sit side by side with quick stakes (below about 1100 px wide the stepper replaces the chips); crash history in the header row; curve and scorer cards on the left; intro in a 480 px column |
+| Last Man Standing | fixtures in two columns of match cards; pick summary with Cash out and Play game week in the side column; the match pitch takes the stage height |
+
+Tests: `tests/e2e/desktop.spec.ts` (1280 x 720, 1366 x 768, 1440 x 900, 1920 x 1080 with mouse and keyboard: active
+rounds, dialogs, keyboard use, resizing between the wide and the compact layout, a narrow iframe in a desktop
+browser).
 
 ## Audit (before)
 

@@ -170,7 +170,6 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       },
       (error: unknown) => {
         if (!alive) return;
-        document.documentElement.classList.add('pbf-decorated');
         setState({ stage: 'error', code: error instanceof BootFailure ? error.code : 'SESSION_INVALID' });
       },
     );
@@ -196,7 +195,6 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       alive = false;
       setProgress(1);
       markStartup('playable');
-      document.documentElement.classList.add('pbf-decorated'); // optional decoration loads only now
       setState((s) => (s.stage === 'ready' ? { ...s, playable: true } : s));
     };
     if (game.renderer === 'pixi') {
@@ -222,7 +220,6 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
 
   // The screen crashed while rendering (before or after it became playable): show the runtime error screen.
   const onScreenError = () => {
-    document.documentElement.classList.add('pbf-decorated');
     setState({ stage: 'error', code: 'RUNTIME' });
   };
 

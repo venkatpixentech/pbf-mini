@@ -28,7 +28,7 @@ pbf:critical → screen mounts UNDER the loading overlay
  ├─ DOM game: next painted frame
  └─ Pixi game: <PixiStage critical> creates the renderer (pbf:renderer), builds the scene (pbf:scene),
     draws the first frame (pbf:first-render)
-pbf:playable → overlay removed; optional decoration (desktop background) starts loading
+pbf:playable → overlay removed
 ```
 
 All marks are `performance.mark('pbf:<stage>')`, visible in the DevTools Performance panel.
@@ -108,7 +108,6 @@ Targets: warm under 500 ms met for Last Man Standing (375) and Acca Crash (480),
 | WebGL warm-up | Stage creation after data: about 500 ms to 70 to 200 ms (desktop) |
 | Overlay until first frame | Loader no longer disappears onto a screen without a canvas (was a 490 ms gap on HL, 1070 ms on Acca) |
 | Fonts non-fatal, relative asset URLs | A font 404 or a subfolder deployment used to stop the game completely |
-| Desktop background deferred, never on phones | 52 KB off the critical path |
 
 Tried and reverted (measured worse): one forced Pixi chunk (moved Vite's preload helper into it, so DOM
 games loaded Pixi); `fetchpriority=low` on Pixi renderer chunks (Acca Crash about 650 ms slower on Slow 4G).

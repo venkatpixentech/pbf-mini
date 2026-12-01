@@ -461,3 +461,47 @@
     font-size: var(--pbf-micro-text);
   }
 }
+
+/* Wide frames (laptops and desktops, shared wide tier in styles.css): the card stage takes the left column and the
+   cards grow with it (cardReveal.config.ts layout.maxScale); stake, Higher/Lower markets and cash-out sit together in
+   the side column, with history, run and feed scrolling below them. Dialogs keep a readable width. */
+@container pbf-frame (min-width: 900px) and (min-height: 560px) {
+  /* the captions sit over each card: card centre offset = min(maxScale x 105 px, the fit limits of the scene) */
+  .hol-labels {
+    --hol-card-offset: min(189px, 26.92cqw, 41.67cqh);
+    inset: 0;
+    padding: 0;
+    display: block;
+  }
+  .hol-labels > * {
+    position: absolute;
+    top: calc(50% - var(--hol-card-offset) - 26px);
+    left: calc(50% - var(--hol-card-offset));
+    transform: translateX(-50%);
+  }
+  .hol-labels > .next {
+    left: calc(50% + var(--hol-card-offset));
+  }
+  .hol-labels .pbf-caption {
+    font-size: 12px;
+  }
+  .hol-markets button {
+    min-height: 56px;
+  }
+  .hol-splash {
+    justify-content: center;
+  }
+  .hol-splash > * {
+    max-width: 440px;
+  }
+  .hol-splash .pbf-btn {
+    width: 440px;
+  }
+  .hol-ftue {
+    align-items: center;
+    justify-content: center;
+  }
+  .hol-ftue-card {
+    max-width: 440px;
+  }
+}

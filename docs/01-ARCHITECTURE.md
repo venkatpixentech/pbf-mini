@@ -51,7 +51,7 @@ pbf-game-framework/
     game.d.ts                type of the @game module
     styles.css               PBF tokens, pbf-* components, app frame, game layout, boot screens
     core/
-      assets/                fonts (WOFF2), desktop background (hashed by Vite)
+      assets/                shared fonts (WOFF2)
       boot/                  GameBoot, launchParams, startup marks, loadQueue (+ check), assetUrl
       game/defineGame.ts     the game contract
       hooks/                 useRoundEngine (phase sequence; timing comes from server time), useApiMessage (error code to copy)

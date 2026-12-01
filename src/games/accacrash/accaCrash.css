@@ -1030,3 +1030,60 @@
     font-size: var(--pbf-micro-text);
   }
 }
+
+/* Wide frames (laptops and desktops, shared wide tier in styles.css): the curve takes the left column at full height
+   with the scorer cards under it; the side column is wide enough for both bet panels side by side with their quick
+   stakes. The panels are controls, so they never scroll; on shorter laptops only the ticker, tiers and other players'
+   bets (info) scroll. */
+@container pbf-frame (min-width: 900px) and (min-height: 560px) {
+  .pbf-layout.acca {
+    --pbf-side: clamp(440px, 36cqw, 540px);
+  }
+  .acca .pbf-play-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 20px;
+  }
+  .acca .pbf-play-head .pbf-header {
+    display: contents;
+  }
+  .acca .pbf-play-head .pbf-header > :last-child {
+    grid-column: 3;
+  }
+  .acca-history {
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .acca-stagewrap {
+    gap: 10px;
+  }
+  .acca-panels {
+    gap: 12px;
+  }
+  .acca-panel {
+    gap: 8px;
+    padding: 12px;
+  }
+  .acca-panel .pbf-btn {
+    min-height: 52px;
+    font-size: 18px;
+  }
+  .acca-message {
+    font-size: 14px;
+  }
+  /* the introduction keeps a readable column in the middle of the frame */
+  .acca-splash {
+    justify-content: center;
+  }
+  .acca-splash-steps,
+  .acca-splash .pbf-btn {
+    width: min(100%, 480px);
+  }
+  .acca-splash .pbf-btn {
+    margin-top: 8px;
+  }
+  .acca-splash-cards .acca-card {
+    width: 120px;
+  }
+}

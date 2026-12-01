@@ -1,4 +1,4 @@
-import { Container, type Text, type Ticker } from 'pixi.js';
+import { type Container as ContainerType, Container, Text, type Ticker } from 'pixi.js';
 
 import { ease, window01 } from 'core/pixi/AnimationServiceProxy';
 import { buildElements } from 'core/pixi/buildView';
@@ -55,6 +55,8 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
   private burst: { stop(): void } | null = null;
   private celebrated: string | null = null;
   private disposed = false;
+  /** Resolution card text is drawn at when cards grow above scale 1 (canvas resolution times scale); null: the canvas resolution. */
+  private textResolution: number | null = null;
 
   init(ctx: SceneContext<CardRevealEvent>, props: CardRevealProps) {
     this.ctx = ctx;
@@ -86,13 +88,26 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
   }
 
   resize(width: number, height: number) {
-    const scale = Math.min(1, width / (W * layout.fitWidth), height / (H * layout.fitHeight));
+    const scale = Math.min(layout.maxScale, width / (W * layout.fitWidth), height / (H * layout.fitHeight));
     this.left.scale.set(scale);
     this.right.scale.set(scale); // flip() animates scale.x relative to scale.y
     this.left.position.set(width / 2 - W * layout.gap * scale, height / 2);
     this.right.position.set(width / 2 + W * layout.gap * scale, height / 2);
     this.vs.scale.set(scale);
     this.vs.position.set(width / 2, height / 2);
+    const resolution =
+      scale <= 1 ? null : Math.min(4, Math.ceil(scale * Math.min(2, window.devicePixelRatio || 1) * 2) / 2);
+    if (resolution !== this.textResolution) {
+      this.textResolution = resolution;
+      for (const root of [this.left, this.right, this.vs, this.back]) this.sharpen(root);
+    }
+  }
+
+  /** Draws every text under root at the current text resolution, so cards scaled above 1 stay sharp. */
+  private sharpen(root: ContainerType) {
+    // Pixi accepts null (follow the renderer) at run time; its typings only declare number
+    if (root instanceof Text) root.resolution = this.textResolution as number;
+    for (const child of root.children) this.sharpen(child);
   }
 
   destroy() {
@@ -123,6 +138,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
 
   private swap(slot: Container, content: Container) {
     for (const child of slot.removeChildren()) if (child !== this.back) child.destroy({ children: true });
+    if (this.textResolution !== null) this.sharpen(content);
     slot.addChild(content);
   }
 

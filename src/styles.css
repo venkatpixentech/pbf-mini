@@ -213,14 +213,6 @@ body {
   height: var(--pbf-host-height, 100dvh);
   background: #000;
 }
-/* the background is only visible around the centred desktop column (frame is full width at 768px and below),
-   so phones never download it; desktops fetch it once the game is playable (GameBoot sets .pbf-decorated),
-   so it never competes with files the first screen needs */
-@media (min-width: 769px) {
-  .pbf-decorated .app-shell {
-    background: #000 var(--pbf-desktop-bg) center / cover no-repeat;
-  }
-}
 .app-frame {
   position: relative;
   /* size container: games lay out on the frame's width AND height (GameLayout), never the window's */
@@ -254,6 +246,15 @@ body {
   .app-frame {
     width: 100%;
     max-width: none;
+  }
+}
+/* laptops and desktops: the frame takes the window up to a readable maximum; GameLayout switches to its wide
+   layout from the frame's own size (below), so a small operator iframe in a desktop browser stays compact. Windows
+   too small for the wide layout keep the centred phone column above. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .app-frame {
+    width: 100%;
+    max-width: var(--pbf-desktop-max, 1600px);
   }
 }
 
@@ -319,6 +320,9 @@ body {
   scrollbar-width: thin;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* rows keep their content height (a clipped child such as a one-line ticker would otherwise shrink to nothing
+     when the section is shorter than its content); the section scrolls instead */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 10px;
   padding: 10px 12px 24px;
@@ -426,6 +430,63 @@ body {
     padding: 8px 12px 12px 0;
     border-top: 0;
     background: none;
+  }
+}
+
+/* ---------- wide tier: laptops and desktops (frame at least 900 x 560) ----------
+   Full-width header; the stage takes the left column at full height; the right column holds the controls (never
+   scroll) above the info section (history, details), which scrolls on its own on shorter laptops. Games size their
+   stage and controls inside these slots; Pixi stages follow their slot (PixiStage observes its size). */
+@container pbf-frame (min-width: 900px) and (min-height: 560px) {
+  .pbf-layout {
+    --pbf-side: clamp(320px, 30cqw, 420px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--pbf-side);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'head head'
+      'stage controls'
+      'stage info';
+    column-gap: 20px;
+    row-gap: 14px;
+    padding: 14px 24px 20px;
+    overflow: hidden;
+  }
+  .pbf-play {
+    display: contents;
+  }
+  .pbf-play-head {
+    grid-area: head;
+  }
+  .pbf-play-stage {
+    grid-area: stage;
+  }
+  .pbf-play-controls {
+    grid-area: controls;
+    align-content: start;
+    gap: 10px;
+  }
+  .pbf-info {
+    grid-area: info;
+    min-height: 0;
+    padding: 0 4px 0 0;
+    border-top: 0;
+    background: none;
+  }
+  .pbf-play-head .pbf-eyebrow {
+    display: block;
+    font-size: 11px;
+  }
+  .pbf-play-head .pbf-title {
+    font-size: 28px;
+  }
+  .pbf-play-head .pbf-balance {
+    padding: 5px 14px;
+    font-size: 18px;
+  }
+  .pbf-play-controls .stake-chips button {
+    min-height: 38px;
+    font-size: 14px;
   }
 }
 

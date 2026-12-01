@@ -8,7 +8,6 @@ keep them small.
 | Location | What | How it is served |
 |---|---|---|
 | `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Referenced from `src/styles.css` by absolute `/assets/...` URL (Vite rewrites it for the base path); the four first-screen weights are preloaded by the startup-hints plugin |
-| `public/assets/common/images/desktopBg.png` | Desktop background around the phone column | Same; requested only on screens wider than 768 px, after `pbf:playable` |
 | `public/assets/common/` | Shared art: `icon/` (stat icons), `images/countryIcons/` (flags) | Copied into every build; addressed with `assetUrl()` |
 | `public/assets/<id>/` | One game's own art (today: `higherlower/images/badges.{json,png}`) | Copied only into that game's build |
 
@@ -46,7 +45,7 @@ contains another game's art.
 | Files | Header |
 |---|---|
 | `index.html` | `Cache-Control: no-cache` |
-| Hashed JS, CSS, fonts, desktop background | `public, max-age=31536000, immutable` |
+| Hashed JS, CSS, fonts | `public, max-age=31536000, immutable` |
 | `public/assets/**` requested with `?v=` | the same immutable header (needs a host rule matching the `v` query) |
 | Images referenced from inside a JSON atlas (`badges.png`) | revalidate (ETag); Pixi resolves them relative to the JSON, without `?v=` |
 
@@ -69,7 +68,6 @@ Slow 4G before the change (doc 05).
 | Ship only the frames a game draws: cut a game atlas instead of loading a shared one | HL loaded a 150 KB, 1229x2032 atlas (a 10 MB GPU texture) for three 60x97 badges; the cut atlas is 28 KB PNG, lossless |
 | Optimise SVGs (SVGO, float precision 2) | Spain flag 55.6 to 19.8 KB gz, Portugal 13.4 to 5.4, Brazil 7.9 to 2.7; visually identical at display size |
 | WOFF2 for fonts | 162 to 119 KB for the four critical weights |
-| Decorative files load after playable | the desktop background (52 KB) used to compete with critical files |
 | Frame names must be unique across all atlases | Pixi registers spritesheet frame names globally; the same name in two atlases collides (not enforced by a check) |
 
 ## Known limitations and pending work

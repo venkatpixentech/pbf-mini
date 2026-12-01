@@ -1205,3 +1205,37 @@
     padding: 4px;
   }
 }
+
+/* Wide frames (laptops and desktops, shared wide tier in styles.css): the game week's fixtures fill the left column in
+   two columns of match cards (the stage scrolls on its own if the week is long); the side column keeps the current
+   pick and the Play / Cash out actions in view, with the prize ladder, planner and team grid scrolling below them. */
+@container pbf-frame (min-width: 900px) and (min-height: 560px) {
+  .lms-fixtures {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+    gap: 10px;
+  }
+  .lms-lockbar {
+    gap: 10px;
+    padding: 12px;
+  }
+  .lms-lockbar p {
+    font-size: 15px;
+  }
+  .lastmanstanding .lms-lockbar .pbf-btn {
+    min-height: 52px;
+    font-size: 16px;
+  }
+  /* match: the pitch takes the height the board, timeline and header leave */
+  .lms-matchview .lms-match {
+    padding: 14px 18px;
+  }
+  .lms-matchview .lms-match .score {
+    font-size: 40px;
+  }
+  .lms-matchview .lms-match .pv {
+    width: min(100%, calc((100cqh - 330px) * 105 / 68));
+  }
+  .lms-match .pv .end {
+    font-size: 12px;
+  }
+}
