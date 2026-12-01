@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/AssetLoader.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/AssetLoader.check.ts
 // Asset definitions: validation, the files each kind stands for, and bundles; plus the generic registry on plain assets.
 import assert from 'node:assert/strict';
 

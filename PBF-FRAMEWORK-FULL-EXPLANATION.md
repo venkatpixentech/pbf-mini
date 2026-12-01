@@ -210,15 +210,15 @@ Node self-check validating clock estimation, ActionGuard in-flight sharing, retr
 
 ---
 
-## 7. 📁 `src/core/pixi/` — PixiJS Rendering Layer
+## 7. 📁 `src/pixi/` — PixiJS Rendering Layer
 
-### [`scene.ts`](src/core/pixi/scene.ts)
+### [`scene.ts`](src/pixi/scene.ts)
 Defines scene contracts:
 - `PixiScene<P, E>`: Standard interface implementing `init`, `update`, `resize`, and `destroy`.
 - `SceneContext<E>`: Provides scenes with `app`, `root` Container, `emit(event)` for communication back to React, and `track(dispose)` for teardown registration.
 - **Rule**: Pixi scenes are decoupled from React, services, and external state stores.
 
-### [`PixiStage.tsx`](src/core/pixi/PixiStage.tsx)
+### [`PixiStage.tsx`](src/pixi/PixiStage.tsx)
 The React-to-Pixi lifecycle bridge:
 - Allocates and destroys one Pixi `Application` per mount.
 - Handles WebGL context loss via `webglcontextlost`.
@@ -227,30 +227,30 @@ The React-to-Pixi lifecycle bridge:
 - Handles `critical` prop: executes `app.render()` immediately upon initialization and notifies `GameBoot`.
 - Handles StrictMode mounting and unmounting safely via cancellation flags.
 
-### [`stageAssets.ts`](src/core/pixi/stageAssets.ts)
+### [`stageAssets.ts`](src/pixi/stageAssets.ts)
 Reference-counted texture cache manager:
 - Tracks reference counts for active texture aliases.
 - Only unloads textures from Pixi `Assets` cache when all scenes referencing them have unmounted.
 
-### [`preload.ts`](src/core/pixi/preload.ts)
+### [`preload.ts`](src/pixi/preload.ts)
 Connects Pixi asset resolution with `loadQueue.ts` to provide bounded concurrency and retries during asset preloading.
 
-### [`warmup.ts`](src/core/pixi/warmup.ts)
+### [`warmup.ts`](src/pixi/warmup.ts)
 Executes `isWebGLSupported()` early in the boot sequence to initialize the browser's GPU process while network requests are in flight, reducing first-frame render latency on mobile devices by up to 1.2s.
 
-### [`theme.ts`](src/core/pixi/theme.ts)
+### [`theme.ts`](src/pixi/theme.ts)
 Defines design tokens as raw hex values (`0xRRGGBB`) and font mappings (`Degular`, `Avenir Next`) for use within canvas scenes.
 
-### [`viewConfig.ts`](src/core/pixi/viewConfig.ts) & [`viewConfig.check.ts`](src/core/pixi/viewConfig.check.ts)
+### [`viewConfig.ts`](src/pixi/viewConfig.ts) & [`viewConfig.check.ts`](src/pixi/viewConfig.check.ts)
 Declarative schema for canvas elements (Text, Sprite, Shape, Group) and canvas viewport sizing (`CanvasConfig`). Validates element IDs, coordinates, bounding dimensions, and styling properties.
 
-### [`buildView.ts`](src/core/pixi/buildView.ts)
+### [`buildView.ts`](src/pixi/buildView.ts)
 Compiler that converts declarative `viewConfig` trees into live Pixi display hierarchies with token resolution (`{tier}Badge`) and dynamic data bindings.
 
-### [`CanvasFrame.tsx`](src/core/pixi/CanvasFrame.tsx)
+### [`CanvasFrame.tsx`](src/pixi/CanvasFrame.tsx)
 DOM wrapper that enforces responsive height constraints via `clamp(minHeight, heightPct, maxHeight)`.
 
-### [`usePixiEffect.tsx`](src/core/pixi/usePixiEffect.tsx)
+### [`usePixiEffect.tsx`](src/pixi/usePixiEffect.tsx)
 Lightweight hook for mounting short-lived visual effects (such as confetti or ambient glows) without defining a full scene class.
 
 ---
@@ -344,7 +344,7 @@ graph TD
         R_REACT[react.ts hooks]
     end
 
-    subgraph Pixi["core/pixi"]
+    subgraph Pixi["pixi"]
         PS[PixiStage.tsx]
         SCENE[scene.ts]
         SA[stageAssets.ts]

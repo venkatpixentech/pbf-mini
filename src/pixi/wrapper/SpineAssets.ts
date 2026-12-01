@@ -1,4 +1,4 @@
-// Who owns Spine data, how it is shared and when it is released: the shared asset registry (core/pixi/AssetRegistry.ts)
+// Who owns Spine data, how it is shared and when it is released: the shared asset registry (pixi/AssetRegistry.ts)
 // applied to Spine assets, keyed by asset id. The rules (ref counts, release while loading, retry after a failed load,
 // reload after the last release) are those verified in Phase 2 and are checked in Node by SpineAssets.check.ts.
 import { type AssetBackend, type AssetLease, type AssetRegistry, createAssetRegistry } from '../AssetRegistry.ts';

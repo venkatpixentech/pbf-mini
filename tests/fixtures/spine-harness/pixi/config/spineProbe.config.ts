@@ -1,6 +1,6 @@
 // Config of the Spine harness: two Spine assets of the first PBF game (exported by Spine 4.2.38) and the views the
 // scene builds from them. Same layout as a game: assets and views are declared here, the scene only drives PixSpine.
-import type { SpineAssetDef, SpineViewConfig } from 'core/pixi/viewConfig';
+import type { SpineAssetDef, SpineViewConfig } from 'pixi/viewConfig';
 
 /** Each stage is 320 x 320, so a view is centred on 160, 160. */
 export const STAGE_SIZE = 320;

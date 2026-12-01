@@ -50,11 +50,15 @@ const fill = (text) => text.replaceAll('__ID__', id).replaceAll('__TITLE__', tit
 // The optional parts. Each placeholder in the base files below is replaced by its piece when the flag is on, or by nothing.
 const pieces = {
   __SCENE_IMPORT__: scene ? "import { __ID__PixiConfig } from './pixi/config/game.config';\n" : '',
+  __STARTUP_IMPORT__: scene ? "import { pixiStartup } from 'pixi/startup';\n" : '',
+  __STARTUP__: scene
+    ? '  startup: pixiStartup, // preloads, warms Pixi and waits for the critical stage, all through import()\n'
+    : '',
   __RENDERER__: scene ? 'pixi' : 'dom',
   __PRELOAD__: scene ? '__ID__PixiConfig.preload' : '[]',
   __SOUND_IMPORT__: sound ? "\nimport { useSound, useSoundSettings } from 'core/audio/react';" : '',
   __SCENE_SCREEN_IMPORT__: scene
-    ? "import { CanvasFrame } from 'core/pixi/CanvasFrame';\nimport { PixiStage } from 'core/pixi/PixiStage';\n"
+    ? "import { CanvasFrame } from 'pixi/CanvasFrame';\nimport { PixiStage } from 'pixi/PixiStage';\n"
     : '',
   __LOCAL_IMPORTS__:
     (scene
@@ -77,7 +81,7 @@ const files = {
   'index.ts': `// Game entry: the only file the core reads. Everything else in this folder belongs to the game.
 // Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen.
 import { defineGame } from 'core/game/defineGame';
-import { mockInitError } from 'core/services/mockTransport';
+__STARTUP_IMPORT__import { mockInitError } from 'core/services/mockTransport';
 
 import { createMockServer } from './api/mockServer';
 __SCENE_IMPORT__
@@ -86,7 +90,7 @@ export default defineGame({
   title: '__TITLE__',
   // 'pixi' when the first screen has a <PixiStage critical>; 'dom' keeps Pixi out of the boot entirely
   renderer: '__RENDERER__',
-  preload: __PRELOAD__, // Pixi assets needed by the first screen
+__STARTUP__  preload: __PRELOAD__, // Pixi assets needed by the first screen
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
@@ -285,8 +289,8 @@ if (scene) {
   files['pixi/config/game.config.ts'] =
     `// Pixi config for __TITLE__: what the first screen preloads, the design size the scene lays out in, and the scene's elements.
 // The scene (pixi/view/__PASCAL__Scene.ts) only builds these and reacts to its props. Replace the placeholder panel with the real art.
-import type { PixiGameConfig } from 'core/pixi/GameConfigProxy';
-import type { CanvasConfig, ElementConfig } from 'core/pixi/viewConfig';
+import type { PixiGameConfig } from 'pixi/GameConfigProxy';
+import type { CanvasConfig, ElementConfig } from 'pixi/viewConfig';
 
 export const __ID__PixiConfig = {
   preload: [], // critical assets of the first screen, for example { alias: 'badges', src: '__ID__/images/badges.json' }
@@ -315,8 +319,8 @@ export const __ID__Elements: ElementConfig[] = [
   files['pixi/config/config.check.ts'] =
     `// Self-check: node --experimental-strip-types --no-warnings src/games/__ID__/pixi/config/config.check.ts
 // The game's Pixi config and its elements are valid.
-import { validatePixiConfig } from '../../../../core/pixi/GameConfigProxy.ts';
-import { validateCanvas, validateElements } from '../../../../core/pixi/viewConfig.ts';
+import { validatePixiConfig } from '../../../../pixi/GameConfigProxy.ts';
+import { validateCanvas, validateElements } from '../../../../pixi/viewConfig.ts';
 import { __ID__Canvas, __ID__Elements, __ID__PixiConfig } from './game.config.ts';
 
 validatePixiConfig(__ID__PixiConfig, '__ID__PixiConfig');
@@ -327,9 +331,9 @@ console.log('__ID__ config.check: ok');
 `;
   files['pixi/view/__PASCAL__Scene.ts'] = `import { Container, type Graphics } from 'pixi.js';
 
-import { buildElements } from 'core/pixi/buildView';
-import { applyPlacement, stageFit } from 'core/pixi/layout';
-import type { PixiScene, SceneContext } from 'core/pixi/scene';
+import { buildElements } from 'pixi/buildView';
+import { applyPlacement, stageFit } from 'pixi/layout';
+import type { PixiScene, SceneContext } from 'pixi/scene';
 
 import { __ID__Elements, __ID__PixiConfig } from '../config/game.config';
 

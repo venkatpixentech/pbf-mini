@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/Interaction.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/Interaction.check.ts
 // Tap versus drag, presses by pointer id, and hit area growth and its limits.
 import assert from 'node:assert/strict';
 

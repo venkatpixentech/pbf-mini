@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/DeviceConfig.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/DeviceConfig.check.ts
 // Device classes, orientation, pixel ratio and asset resolution for the supported viewports.
 import assert from 'node:assert/strict';
 

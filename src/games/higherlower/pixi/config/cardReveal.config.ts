@@ -1,7 +1,7 @@
 // Config for the Higher or Lower card canvas. Edit this file to change how much of the screen the canvas
 // takes, where each part of a card sits, its fonts and colours, the reveal timings and the assets.
 // CardRevealScene only builds these elements and animates them.
-import type { ElementConfig, TextStyleConfig, ViewConfig } from 'core/pixi/viewConfig';
+import type { ElementConfig, TextStyleConfig, ViewConfig } from 'pixi/viewConfig';
 
 export type Nation = 'Brazil' | 'England' | 'France' | 'Germany' | 'Italy' | 'Portugal' | 'Spain' | 'Turkey' | 'Random';
 export const NATIONS: Nation[] = [

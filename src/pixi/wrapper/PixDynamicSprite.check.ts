@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/wrapper/PixDynamicSprite.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/wrapper/PixDynamicSprite.check.ts
 // Which image URLs may be loaded, and how an image is fitted into its rectangle.
 import assert from 'node:assert/strict';
 

@@ -39,13 +39,14 @@ All marks are `performance.mark('pbf:<stage>')`, visible in the DevTools Perform
 |---|---|---|
 | Inline loader | `index.html` | Painted with the HTML, before any script. Indeterminate bar (nothing is measured yet). Empty favicon (no 404 request). |
 | Startup hints | `vite.config.ts` (`startup-hints`) | Game title; `modulepreload` for the screen chunk, plus Pixi chunks for Pixi games only; `preload` for the four critical fonts and the screen CSS. |
-| Loading lifecycle | `src/core/boot/GameBoot.tsx` | Starts all critical work in parallel, shows real progress, mounts the screen under the overlay, removes it at first frame, shows error screens. Never imports Pixi. |
+| Loading lifecycle | `src/core/boot/GameBoot.tsx` | Starts all critical work in parallel, shows real progress, mounts the screen under the overlay, removes it at first frame, shows error screens. Imports no renderer: it runs the game's `startup` hooks (`RendererStartup` in `core/game/defineGame.ts`). |
+| Pixi startup hooks | `src/pixi/startup.ts` | `pixiStartup`: `preload` and `warmup` load `preload.ts` and `warmup.ts` through `import()`; `awaitCriticalScene` keeps the overlay until the critical stage draws. Set by Pixi games in `index.ts`; imports no Pixi code itself. |
 | Marks + ready signal | `src/core/boot/startup.ts` | `markStartup`, `reportCriticalScene`, `onCriticalScene`. |
 | Load queue | `src/core/boot/loadQueue.ts` | `runQueue` (bounded concurrency 6, de-duplication, per-attempt timeout, one retry, abort, progress), `withTimeout`, `LoadError`. Self-check: `loadQueue.check.ts`. |
 | Asset URLs | `src/core/boot/assetUrl.ts` | URLs valid at any deployment path, with `?v=<content hash>` (see doc 07). |
-| Pixi preload | `src/core/pixi/preload.ts` | Registers aliases once, loads them through `runQueue`. Imported dynamically, only by Pixi games. |
-| Renderer warm-up | `src/core/pixi/warmup.ts` | Runs Pixi's cached `isWebGLSupported()` probe while the network is busy. |
-| Critical stage | `src/core/pixi/PixiStage.tsx` (`critical`) | Draws the first frame synchronously after the scene is built, then reports ready (or failed). |
+| Pixi preload | `src/pixi/preload.ts` | Registers aliases once, loads them through `runQueue`. Imported dynamically, only by Pixi games. |
+| Renderer warm-up | `src/pixi/warmup.ts` | Runs Pixi's cached `isWebGLSupported()` probe while the network is busy. |
+| Critical stage | `src/pixi/PixiStage.tsx` (`critical`) | Draws the first frame synchronously after the scene is built, then reports ready (or failed). |
 
 ## Progress
 
@@ -115,7 +116,8 @@ games loaded Pixi); `fetchpriority=low` on Pixi renderer chunks (Acca Crash abou
 ## Rules for every game
 
 - `index.ts` stays light: no screen or scene imports; asset lists come from config files.
-- Pixi games: `renderer: 'pixi'`, exactly one `<PixiStage critical>` on the first screen.
+- Pixi games: `renderer: 'pixi'`, `startup: pixiStartup` (from `pixi/startup`), exactly one `<PixiStage critical>` on the first screen.
+- DOM games: `renderer: 'dom'` and no `startup`; their build contains no Pixi or Spine chunk (`npm run bundle-report` fails otherwise).
 - `preload` lists only what the first screen draws; everything else loads after `pbf:playable`.
 - Assets through `assetUrl()`; never `/assets/...`.
 - Budgets: Fast 4G cold 1.5 s or less, warm 0.5 s or less, first-screen assets 150 KB or less.

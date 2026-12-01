@@ -150,7 +150,7 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: [
         { find: '@game', replacement: gameEntry(id) },
-        { find: /^(core|games)\//, replacement: `${src}/$1/` },
+        { find: /^(core|pixi|games)\//, replacement: `${src}/$1/` },
       ],
     },
     server: { port: 3100 },

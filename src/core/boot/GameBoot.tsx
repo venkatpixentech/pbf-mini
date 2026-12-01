@@ -15,7 +15,7 @@ const FONTS = ['900 20px Degular', '700 20px Degular', '400 15px "Avenir Next"',
 const FONT_TIMEOUT_MS = 3000; // after this the game starts with the fallback font instead of waiting
 const INIT_TIMEOUT_MS = 15000;
 const ASSET_TIMEOUT_MS = 15000;
-const SCENE_TIMEOUT_MS = 10000; // safety net if a Pixi game never reports its critical stage
+const SCENE_TIMEOUT_MS = 10000; // safety net if a renderer game never reports its critical scene
 
 /**
  * Catches an error thrown while rendering the game screen (or in its effects) and hands it to GameBoot, which
@@ -62,10 +62,11 @@ type State<Api, Init> =
 
 /**
  * PBF opening flow for one game. Everything the first screen needs starts at once and runs in parallel:
- * session init, critical fonts, the game screen code and (Pixi games) critical assets plus an early renderer
- * probe. The screen then mounts under the loading overlay; the overlay is removed once the first frame is
- * drawn (the critical Pixi stage for Pixi games), which is the `pbf:playable` mark. Init failures show a
- * blocking screen with reload, as PBF does. The boot never imports Pixi itself, so DOM games never load it.
+ * session init, critical fonts, the game screen code and (renderer games, through `game.startup`) critical
+ * assets plus an early renderer probe. The screen then mounts under the loading overlay; the overlay is removed
+ * once the first frame is drawn (the critical scene when `startup.awaitCriticalScene`), which is the
+ * `pbf:playable` mark. Init failures show a blocking screen with reload, as PBF does. The boot imports no
+ * renderer: only a game's own startup hooks load one, so a plain React game never downloads Pixi.
  */
 export function GameBoot<Api extends { init(): Promise<Init> }, Init extends CoreInit>({
   game,
@@ -83,11 +84,11 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
     markStartup('bootstrap');
     let alive = true;
     const abort = new AbortController();
-    const pixi = game.renderer === 'pixi';
+    const startup = game.startup ?? {};
 
     // Real progress: one unit per font, per critical asset and for the session; two for the screen code;
-    // one for the first frame of a Pixi game (reported by the playable step below).
-    const total = 1 + 1 + FONTS.length + 2 + game.preload.length + (pixi ? 1 : 0);
+    // one for the first frame of a critical scene (reported by the playable step below).
+    const total = 1 + 1 + FONTS.length + 2 + game.preload.length + (startup.awaitCriticalScene ? 1 : 0);
     const parts = new Map<string, number>();
     const report = (key: string, units: number) => {
       parts.set(key, units);
@@ -132,32 +133,30 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       },
     );
 
-    const assets = game.preload.length
-      ? import('core/pixi/preload')
-          .then((m) =>
-            m.preloadStageAssets(game.preload, {
+    // Critical assets go through the game's renderer hook (which loads the renderer through import()).
+    const { preload, warmup } = startup;
+    const assets = !game.preload.length
+      ? Promise.resolve()
+      : (preload
+          ? preload(game.preload, {
               timeoutMs: ASSET_TIMEOUT_MS,
               signal: abort.signal,
               onProgress: (done) => report('assets', done),
-            }),
-          )
-          .then(
-            () => markStartup('critical-assets'),
-            (error: unknown) => {
-              throw new BootFailure('ASSETS_FAILED', error);
-            },
-          )
-      : Promise.resolve();
-
-    // Pixi games: probe WebGL (and start the GPU process) now, while the network is busy, instead of at
-    // stage creation. Never fails the boot: the stage handles a missing renderer itself.
-    const warm = pixi
-      ? setTimeout(() => {
-          import('core/pixi/warmup')
-            .then((m) => {
-              m.warmRenderer();
-              markStartup('renderer-warm');
             })
+          : Promise.reject(new Error('preload assets declared without a startup.preload hook'))
+        ).then(
+          () => markStartup('critical-assets'),
+          (error: unknown) => {
+            throw new BootFailure('ASSETS_FAILED', error);
+          },
+        );
+
+    // Renderer games: prepare the renderer (Pixi probes WebGL and starts the GPU process) now, while the
+    // network is busy, instead of at stage creation. Never fails the boot: the stage handles a missing renderer.
+    const warm = warmup
+      ? setTimeout(() => {
+          warmup()
+            .then(() => markStartup('renderer-warm'))
             .catch(() => {});
         }, 0)
       : undefined;
@@ -197,11 +196,11 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       markStartup('playable');
       setState((s) => (s.stage === 'ready' ? { ...s, playable: true } : s));
     };
-    if (game.renderer === 'pixi') {
+    if (game.startup?.awaitCriticalScene) {
       // drawn or failed: either way the screen takes over (a failed stage shows the game's own fallback)
       const off = onCriticalScene(done);
       const safety = setTimeout(() => {
-        console.warn('[boot] critical Pixi stage did not report; is a <PixiStage critical> on the first screen?');
+        console.warn('[boot] critical scene did not report; does the first screen mark its stage critical?');
         done();
       }, SCENE_TIMEOUT_MS);
       return () => {

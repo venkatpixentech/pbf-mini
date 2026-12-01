@@ -59,8 +59,8 @@ stake chips sized differently per game, and each canvas height was set independe
 | `GameLayout` | `src/core/ui/GameLayout.tsx` | Slots: `header`, `stage`, `controls`, `info`, `overlays`. The first three form the playable unit. |
 | Layout CSS | `src/styles.css` "game layout" | Playable unit height `min(100% of frame, max(--pbf-play-min, --pbf-play-share % of frame))`; info fills the rest and scrolls on its own (`--pbf-info-min`, default 96 px); landscape switches to stage left, header + controls + info right. Compact header and one-row stake chips inside the playable unit. |
 | Frame as size container | `.app-frame` (`container: pbf-frame / size`) | Everything sizes from the frame, not the window: works standalone, in an operator iframe, and in an operator element (set `--pbf-host-height`). Full width on landscape phones; rotate overlay removed. |
-| `CanvasFrame fill` | `src/core/pixi/CanvasFrame.tsx` | Canvas fills the stage slot instead of a share of the window. |
-| `PixiStage` resize | `src/core/pixi/PixiStage.tsx` | `ResizeObserver` on the host box calls `app.queueResize()`: same Application, no re-init, when the slot changes size without a window resize. |
+| `CanvasFrame fill` | `src/pixi/CanvasFrame.tsx` | Canvas fills the stage slot instead of a share of the window. |
+| `PixiStage` resize | `src/pixi/PixiStage.tsx` | `ResizeObserver` on the host box calls `app.queueResize()`: same Application, no re-init, when the slot changes size without a window resize. |
 
 Rules for games:
 - Put only what is needed to play in `header`, `stage` and `controls`; everything else in `info`.

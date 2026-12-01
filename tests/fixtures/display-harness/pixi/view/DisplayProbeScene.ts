@@ -4,14 +4,14 @@
 // them to React the way a game's screen would.
 import { type Application, Container, Graphics, type Rectangle } from 'pixi.js';
 
-import { buildElements } from 'core/pixi/buildView';
-import type { SceneInteraction } from 'core/pixi/InteractionStep';
-import { applyPlacement, stageFit } from 'core/pixi/layout';
-import type { PixiScene, SceneContext } from 'core/pixi/scene';
-import { showFpsMeter } from 'core/pixi/FPSMeterView';
-import { type InteractionBinding, UIUtil } from 'core/pixi/UIUtilService';
-import { PixDynamicSprite, type DynamicSpriteOptions } from 'core/pixi/wrapper/PixDynamicSprite';
-import { ScrollBox } from 'core/pixi/wrapper/ScrollBox';
+import { buildElements } from 'pixi/buildView';
+import type { SceneInteraction } from 'pixi/InteractionStep';
+import { applyPlacement, stageFit } from 'pixi/layout';
+import type { PixiScene, SceneContext } from 'pixi/scene';
+import { showFpsMeter } from 'pixi/FPSMeterView';
+import { type InteractionBinding, UIUtil } from 'pixi/UIUtilService';
+import { PixDynamicSprite, type DynamicSpriteOptions } from 'pixi/wrapper/PixDynamicSprite';
+import { ScrollBox } from 'pixi/wrapper/ScrollBox';
 
 import { elements, game, type Kind, tapElements } from '../config/game.config';
 

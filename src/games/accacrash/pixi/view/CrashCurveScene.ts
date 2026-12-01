@@ -1,9 +1,9 @@
 import { Container, Graphics, type Text } from 'pixi.js';
 
 import { onLanguageChange } from 'core/i18n';
-import { type TweenHandle, tween } from 'core/pixi/AnimationServiceProxy';
-import { buildElements, colorOf } from 'core/pixi/buildView';
-import type { PixiScene, SceneContext } from 'core/pixi/scene';
+import { type TweenHandle, tween } from 'pixi/AnimationServiceProxy';
+import { buildElements, colorOf } from 'pixi/buildView';
+import type { PixiScene, SceneContext } from 'pixi/scene';
 
 import { t } from '../../i18n';
 import { crashCurveConfig } from '../config/crashCurve.config';

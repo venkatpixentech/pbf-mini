@@ -8,29 +8,31 @@ canvas gameplay and heavy effects. This doc covers how the two connect and the r
 | Need | Use |
 |---|---|
 | Buttons, panels, text, counters, stamps, transitions | React + CSS (no animation library is installed) |
-| A small one-off canvas effect (confetti, glow) | draw it inside the scene's existing stage: `startBurst` (`src/core/pixi/wrapper/PixParticleComp.ts`), numbers in the game's `pixi/config/game.config.ts`. `usePixiEffect` opens its own Application and is only for a separate canvas |
+| A small one-off canvas effect (confetti, glow) | draw it inside the scene's existing stage: `startBurst` (`src/pixi/wrapper/PixParticleComp.ts`), numbers in the game's `pixi/config/game.config.ts`. `usePixiEffect` opens its own Application and is only for a separate canvas |
 | A gameplay surface with state or events (card flip, crash curve) | a typed `PixiScene` class inside `<PixiStage>` |
 
-A game that needs no canvas sets `renderer: 'dom'` and never downloads Pixi (Last Man Standing). The boot
-itself never imports Pixi (doc 05).
+A game that needs no canvas sets `renderer: 'dom'` and never downloads Pixi (Last Man Standing). The Pixi layer
+lives in `src/pixi/`, beside `src/core/`: it may import `core/`, `core/` never imports it. The boot itself imports
+no renderer; a Pixi game opts in with `startup: pixiStartup` (doc 05).
 
 ## The pieces
 
 | File | Role |
 |---|---|
-| `core/pixi/PixiStage.tsx` | React component that owns one Pixi `Application` per mount and runs a scene in it |
-| `core/pixi/scene.ts` | Scene contract: `PixiScene`, `SceneContext`, `SceneFactory`, `StageAsset` |
-| `core/pixi/usePixiEffect.tsx` | Wraps a draw function in its own stage (a second Application); ordinary effects use `startBurst` inside the scene instead |
-| `core/pixi/CanvasFrame.tsx` | The canvas box: height from a view config, or `fill` to fill a layout slot |
-| `core/pixi/viewConfig.ts` | Typed config shapes (canvas portion, text/sprite/shape/group elements) and validators |
-| `core/pixi/buildView.ts` | `buildElements(config, data)`: config element list to Pixi objects, with data binding |
-| `core/pixi/theme.ts` | `COLORS`, `FONTS`, `TIER_COLORS` as Pixi values (names match the CSS tokens) |
-| `core/pixi/stageAssets.ts`, `preload.ts`, `warmup.ts` | Ref-counted stage assets, boot preload, WebGL warm-up (docs 05, 07) |
-| `core/pixi/AnimationServiceProxy.ts` | Tweens and easings without an animation library (`tween`, `wait`, `killTweensOf`, `ease`, `window01`; the old `AnimationProxy` method names and gsap ease strings are accepted). One ticker callback per stage, stopped on unmount |
-| `core/pixi/wrapper/PixParticleComp.ts` | `startBurst(ctx, config)`: a particle burst inside the existing stage (physics in `PixParticleStep.ts`) |
-| `core/pixi/GameConfigProxy.ts` | `PixiGameConfig` (preload, effects; later spine, sounds, host) and `validatePixiConfig`. A game writes `{ ... } satisfies PixiGameConfig` in `pixi/config/game.config.ts` |
+| `pixi/PixiStage.tsx` | React component that owns one Pixi `Application` per mount and runs a scene in it |
+| `pixi/scene.ts` | Scene contract: `PixiScene`, `SceneContext`, `SceneFactory`, `StageAsset` |
+| `pixi/usePixiEffect.tsx` | Wraps a draw function in its own stage (a second Application); ordinary effects use `startBurst` inside the scene instead |
+| `pixi/CanvasFrame.tsx` | The canvas box: height from a view config, or `fill` to fill a layout slot |
+| `pixi/viewConfig.ts` | Typed config shapes (canvas portion, text/sprite/shape/group elements) and validators |
+| `pixi/buildView.ts` | `buildElements(config, data)`: config element list to Pixi objects, with data binding |
+| `pixi/theme.ts` | `COLORS`, `FONTS`, `TIER_COLORS` as Pixi values (names match the CSS tokens) |
+| `pixi/stageAssets.ts`, `preload.ts`, `warmup.ts` | Ref-counted stage assets, boot preload, WebGL warm-up (docs 05, 07) |
+| `pixi/startup.ts` | `pixiStartup`: the boot hooks a Pixi game passes to `defineGame` (lazy preload, warm-up, first-frame wait) |
+| `pixi/AnimationServiceProxy.ts` | Tweens and easings without an animation library (`tween`, `wait`, `killTweensOf`, `ease`, `window01`; the old `AnimationProxy` method names and gsap ease strings are accepted). One ticker callback per stage, stopped on unmount |
+| `pixi/wrapper/PixParticleComp.ts` | `startBurst(ctx, config)`: a particle burst inside the existing stage (physics in `PixParticleStep.ts`) |
+| `pixi/GameConfigProxy.ts` | `PixiGameConfig` (preload, effects; later spine, sounds, host) and `validatePixiConfig`. A game writes `{ ... } satisfies PixiGameConfig` in `pixi/config/game.config.ts` |
 | `core/utils/LoggerService.ts` | `Logger` and `warnOnce` |
-| `core/hooks/useStageStatus.ts` | The shared `onError` and `onRecovered` props of a stage |
+| `pixi/hooks/useStageStatus.ts` | The shared `onError` and `onRecovered` props of a stage |
 
 **Rule for every game and every phase:** React is the default. React owns the shell, screens, layout, controls,
 dialogs, text, loading and error states and accessible interaction; the game's React and TypeScript layers own state,
@@ -49,11 +51,11 @@ React lays out the page and the canvas box. These serve only what is drawn insid
   scene can also take bundles with `AssetLoader.acquireBundles`. Leases are ref-counted per alias (two stages share one load), a file
   gets a timeout and one retry, a failure is `StageError` kind `assets`, and a failed or half-loaded asset is cleaned up on release.
   Core: `AssetLoader.ts` (adapted from the legacy loader), `AssetRegistry.ts` (the ownership rules, shared with Spine).
-- **Display wrappers.** `core/pixi/wrapper/PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `PixContainer`, `PixAnimatedSprite` and
-  `core/pixi/UIUtilService.ts` (texture lookup, text that shrinks to `maxWidth` or `maxLines`, frame lists, shapes), adapted from
+- **Display wrappers.** `pixi/wrapper/PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `PixContainer`, `PixAnimatedSprite` and
+  `pixi/UIUtilService.ts` (texture lookup, text that shrinks to `maxWidth` or `maxLines`, frame lists, shapes), adapted from
   the legacy files. `buildElements` also builds `bitmapText`, `animatedSprite` and a `spine` placeholder, plus the arc, polygon and
   gradient shapes.
-- **Layout.** `core/pixi/layout.ts`: pure `fitScale`, `stageFit` (letterbox a design size into the stage), `placeInBox` and
+- **Layout.** `pixi/layout.ts`: pure `fitScale`, `stageFit` (letterbox a design size into the stage), `placeInBox` and
   `applyPlacement`. A scene lays out in design pixels and applies `stageFit(design, size)` from `resize(width, height)`.
   `DeviceConfigProxy` gives the asset resolution and device class.
 - **Interaction.** For an object that is part of a scene's artwork and needs a tap: give its element an `interactive: { event }` block

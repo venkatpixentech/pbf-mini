@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/GameConfigProxy.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/GameConfigProxy.check.ts
 // The game-level Pixi config validator.
 import assert from 'node:assert/strict';
 

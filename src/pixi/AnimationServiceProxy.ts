@@ -4,7 +4,7 @@
 // when none is running. Every tween is stopped when the stage unmounts (through ctx.track).
 // Durations are milliseconds. Ease names are camelCase ('power2Out'); the old gsap strings ('power2.out',
 // 'Linear.easeOut') are accepted too, so configs written for the old framework port unchanged.
-import { Logger, warnOnce } from '../utils/LoggerService.ts';
+import { Logger, warnOnce } from '../core/utils/LoggerService.ts';
 
 export type EaseName =
   | 'linear'

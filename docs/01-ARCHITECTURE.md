@@ -53,13 +53,16 @@ pbf-game-framework/
     core/
       assets/                shared fonts (WOFF2)
       boot/                  GameBoot, launchParams, startup marks, loadQueue (+ check), assetUrl
-      game/defineGame.ts     the game contract
+      game/defineGame.ts     the game contract, PreloadAsset, RendererStartup (renderer-neutral boot hooks)
       hooks/                 useRoundEngine (phase sequence; timing comes from server time), useApiMessage (error code to copy)
-      pixi/                  PixiStage, scene contract, CanvasFrame, viewConfig (+ check), buildView,
-                             theme, usePixiEffect, stageAssets, preload, warmup, AnimationServiceProxy,
-                             GameConfigProxy, wrapper/ (PixParticleComp); also utils/LoggerService, hooks/useStageStatus
+      audio/, host/, i18n/, round/, utils/ (LoggerService)
       services/              RoundEngine, ApiError, money, mockTransport (MOCK), services.check
       ui/                    AppShell, GameLayout, GameHeader, StakeChips
+    pixi/                    opt-in canvas layer for Pixi games (may import core/, never the reverse):
+                             startup (pixiStartup: lazy preload, warm-up, first-frame wait), PixiStage, scene contract,
+                             CanvasFrame, viewConfig (+ check), buildView, theme, usePixiEffect, stageAssets, preload,
+                             warmup, AnimationServiceProxy, GameConfigProxy, layout, interaction, AssetLoader,
+                             DeviceConfigProxy, FPSMeterView, hooks/useStageStatus, wrapper/ (display, Spine, particles, scroll)
     games/<id>/
       index.ts               defineGame({...}) - the only file the core reads
       <Name>Screen.tsx       root screen (React)
@@ -72,12 +75,20 @@ pbf-game-framework/
 
 ## Module rules
 
+Ownership: `src/core/` is everything every game shares (boot, game contract, launch parameters, fonts, asset URLs,
+load queue, React layout and controls, translations, round and money utilities, mock transport, audio, host
+bridge). `src/pixi/` is the opt-in canvas layer (Pixi application and canvas lifecycle, scene contract, Pixi
+assets, canvas layout, display wrappers, animation, input, Spine, canvas diagnostics). A React-only game (Last Man
+Standing) uses `core/` alone; a React + Pixi game (Higher or Lower, Acca Crash) uses both.
+
 | Rule | Enforced by |
 |---|---|
 | A game never imports another game | `scripts/check-games.mjs` |
-| The core never imports a game (only `main.tsx` reads `@game`) | review |
+| `core/` and `pixi/` never import a game (only `main.tsx` reads `@game`) | `scripts/check-games.mjs` (rule 8) |
+| `core/` never imports `pixi/`, `pixi.js`, `@pixi/*` or Spine in any form (static, `import type`, `import()`, re-export); `pixi/` may import `core/` | `scripts/check-games.mjs` (rule 10, with a built-in negative test) |
 | Scenes never import React, stores or services; props in, events out | review (doc 04) |
-| The boot never imports Pixi; DOM games never load it | build hints + review (doc 05) |
+| The boot imports no renderer: a Pixi game passes `startup: pixiStartup`, whose hooks load Pixi through `import()`; a DOM game passes none | `scripts/check-games.mjs` (rule 4) |
+| A DOM game's build contains no Pixi or Spine chunk | `npm run bundle-report` |
 | The client never decides outcomes, prices or the wallet | review; mocks are marked `MOCK` (doc 09) |
 | A game's `index.ts` stays light: screen only through `loadScreen` | review (doc 05) |
 

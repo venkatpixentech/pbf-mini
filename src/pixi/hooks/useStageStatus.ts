@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 
 import type { Vars } from 'core/i18n';
 
-import type { StageError } from 'core/pixi/PixiStage';
+import type { StageError } from 'pixi/PixiStage';
 
 /**
  * The `onError` and `onRecovered` props of a PixiStage, shared by every Pixi screen: a failure shows the shared

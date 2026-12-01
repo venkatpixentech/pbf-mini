@@ -74,8 +74,8 @@ import { createMockServer } from './api/mockServer';
 export default defineGame({
   id: 'mygame',
   title: 'My Game',
-  renderer: 'dom', // 'pixi' if the first screen has a <PixiStage critical>
-  preload: [], // Pixi assets the first screen needs; everything else loads on demand
+  renderer: 'dom', // 'pixi' if the first screen has a <PixiStage critical>, then also: startup: pixiStartup
+  preload: [], // assets the first screen needs (loaded by startup.preload); everything else loads on demand
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./MyGameScreen').then((m) => m.MyGameScreen),
@@ -85,7 +85,7 @@ export default defineGame({
 The core handles launch params, the loading lifecycle (session, fonts, screen code and critical assets in parallel, with real progress), blocking error screens, and the PBF desktop frame. The game only renders its screen. Loading rules (details in [05-LOADING-PERFORMANCE.md](05-LOADING-PERFORMANCE.md)):
 
 - Keep `index.ts` light: it is in the boot bundle. Import the screen only through `loadScreen`, and import asset lists from config files, never from scene classes (that would pull Pixi into the boot bundle).
-- A Pixi game sets `renderer: 'pixi'` and marks exactly one stage on its first screen `<PixiStage critical ...>`; the loading overlay stays up until that stage has drawn its first frame.
+- A Pixi game sets `renderer: 'pixi'` and `startup: pixiStartup` (`import { pixiStartup } from 'pixi/startup'`), and marks exactly one stage on its first screen `<PixiStage critical ...>`; the loading overlay stays up until that stage has drawn its first frame. The boot itself imports no renderer: `pixiStartup` loads Pixi through `import()`. A DOM game declares no `startup`.
 - `preload` lists only what the first screen draws. Use small game atlases (a 3-frame atlas, not a 21-frame shared one) and optimised SVGs.
 - Files under `public/assets` are referenced through `assetUrl()` (`core/boot/assetUrl`), never as `/assets/...`: builds are served from any path and the URL carries a content version.
 
@@ -104,7 +104,7 @@ The core handles launch params, the loading lifecycle (session, fonts, screen co
 | Need | Use |
 |---|---|
 | Buttons, panels, transitions, counters, stamps | CSS |
-| Small one-off effect (confetti, glow) | `startBurst` from `core/pixi/wrapper/PixParticleComp`, drawn inside the scene's stage; its numbers live in the game's `pixi/config/game.config.ts` |
+| Small one-off effect (confetti, glow) | `startBurst` from `pixi/wrapper/PixParticleComp`, drawn inside the scene's stage; its numbers live in the game's `pixi/config/game.config.ts` |
 | Reusable or eventful gameplay surface | a typed `PixiScene` class plus `<PixiStage>` |
 
 Canvas code follows a view + config split and strict scene rules: see [04-RENDERING-REACT-PIXI.md](04-RENDERING-REACT-PIXI.md). Inside `GameLayout` wrap the stage in `<CanvasFrame config={config.canvas} fill>`.

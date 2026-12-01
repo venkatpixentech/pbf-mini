@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/viewConfig.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/viewConfig.check.ts
 // The config validators accept a good config and reject each kind of broken one.
 import assert from 'node:assert/strict';
 

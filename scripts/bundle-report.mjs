@@ -1,7 +1,7 @@
 // npm run bundle-report [-- <gameId> ...]   Sizes of every JS chunk of each built game (raw and gzip), the part the
 // browser loads before the game screen (entry plus its static imports), and which chunks contain Pixi, Spine or audio code.
-// Reads the folders `npm run build` wrote (BUILD_DIR, default ../pbf-game-builds). Exits 1 when a DOM game ships a
-// Pixi chunk the entry loads, or when the entry statically loads Pixi (it must stay in lazy chunks).
+// Reads the folders `npm run build` wrote (BUILD_DIR, default ../pbf-game-builds). Exits 1 when a DOM game's build
+// contains any Pixi or Spine chunk, or when any game's entry statically loads Pixi or Spine (it must stay in lazy chunks).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -58,9 +58,13 @@ for (const id of ids) {
     problems.push(`${id}: the boot loads ${bootPixi.join(', ')} (Pixi or Spine must stay in lazy chunks)`);
   const game = readFileSync(`src/games/${id}/index.ts`, 'utf8');
   if (/renderer:\s*'dom'/.test(game)) {
-    // The boot bundle carries the dynamic import of Pixi, but a DOM game never runs it; the report shows what exists.
-    const inBuild = [...chunks].filter(([, c]) => c.pixi).map(([n]) => n);
-    console.log(`  DOM game: Pixi chunks present in the build but never requested: ${inBuild.join(', ') || 'none'}`);
+    // The boot is renderer-neutral (it imports no src/pixi code), so a DOM game's build must contain no Pixi or Spine
+    // at all, requested or not. Every Pixi chunk is reachable only through the pixi.js main chunk, which carries the
+    // PixiJS banner, so a leak always shows up here.
+    const inBuild = [...chunks].filter(([, c]) => c.pixi || c.spine).map(([n]) => n);
+    console.log(`  DOM game: Pixi or Spine chunks in the build: ${inBuild.join(', ') || 'none'}`);
+    if (inBuild.length)
+      problems.push(`${id}: renderer is 'dom' but the build contains Pixi or Spine (${inBuild.join(', ')})`);
   }
 }
 

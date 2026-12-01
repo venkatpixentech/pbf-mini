@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/AnimationServiceProxy.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/AnimationServiceProxy.check.ts
 // Easings, the tween engine on a fake ticker, cleanup, and the exact equivalents of the curves the games hand-wrote.
 import assert from 'node:assert/strict';
 

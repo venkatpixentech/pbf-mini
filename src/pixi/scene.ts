@@ -1,5 +1,7 @@
 import type { Application, Container } from 'pixi.js';
 
+import type { PreloadAsset } from 'core/game/defineGame';
+
 /**
  * Whether the stage is taking input. It is blocked while the stage is paused, the tab is hidden or the WebGL context is
  * lost: the same three reasons the stage stops its ticker. Interaction bindings cancel presses in progress when it blocks.
@@ -38,5 +40,5 @@ export interface PixiScene<P, E> {
 
 export type SceneFactory<P, E> = () => PixiScene<P, E>;
 
-/** Assets a stage loads on mount and releases on unmount. `src` is relative to the assets root. */
-export type StageAsset = { alias: string; src: string };
+/** Assets a stage loads on mount and releases on unmount: the core's renderer-neutral preload shape. */
+export type StageAsset = PreloadAsset;

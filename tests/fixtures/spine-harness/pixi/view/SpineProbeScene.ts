@@ -2,8 +2,8 @@
 // tests can drive playback and read state. A scene with no view draws a plain rectangle (a stage without Spine).
 import { type Application, Graphics } from 'pixi.js';
 
-import type { PixiScene, SceneContext } from 'core/pixi/scene';
-import { PixSpine } from 'core/pixi/wrapper/PixSpine';
+import type { PixiScene, SceneContext } from 'pixi/scene';
+import { PixSpine } from 'pixi/wrapper/PixSpine';
 
 import { spineViews, STAGE_SIZE, type ViewName } from '../config/spineProbe.config';
 

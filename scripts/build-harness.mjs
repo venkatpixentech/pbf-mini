@@ -24,7 +24,7 @@ for (const [folder, name, pages, dev] of [
     base: './',
     publicDir: 'public',
     plugins: [react(), thirdPartyNotices()],
-    resolve: { alias: [{ find: /^(core|games)\//, replacement: `${src}/$1/` }] },
+    resolve: { alias: [{ find: /^(core|pixi|games)\//, replacement: `${src}/$1/` }] },
     build: {
       outDir,
       emptyOutDir: true,

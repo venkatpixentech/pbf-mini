@@ -2,8 +2,8 @@
 // The crash curve config is valid and has the label elements the scene updates.
 import assert from 'node:assert/strict';
 
-import { validatePixiConfig } from '../../../../core/pixi/GameConfigProxy.ts';
-import { validateCanvas, validateElements } from '../../../../core/pixi/viewConfig.ts';
+import { validatePixiConfig } from '../../../../pixi/GameConfigProxy.ts';
+import { validateCanvas, validateElements } from '../../../../pixi/viewConfig.ts';
 import { accaCrashPixiConfig } from './game.config.ts';
 import { crashCurveConfig as c } from './crashCurve.config.ts';
 import en from '../../i18n/en.ts';

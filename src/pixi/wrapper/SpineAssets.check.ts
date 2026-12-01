@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/wrapper/SpineAssets.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/wrapper/SpineAssets.check.ts
 // Spine asset ownership: sharing, release, unmount while loading, failed loads, re-acquire during unload.
 import assert from 'node:assert/strict';
 

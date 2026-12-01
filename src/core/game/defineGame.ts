@@ -1,30 +1,49 @@
 import type { ComponentType } from 'react';
 
 import type { LaunchParams } from 'core/boot/launchParams';
+import type { QueueOptions } from 'core/boot/loadQueue';
 import type { DictionaryLoader } from 'core/i18n';
-import type { StageAsset } from 'core/pixi/scene';
 
 /** Session fields every game backend returns from init (the PBF Init core subset, docs/09-BACKEND-INTEGRATION.md). */
 export type CoreInit = { balance: number; currency: string; stakes: number[] };
 
 export type GameScreenProps<Api, Init> = { api: Api; init: Init; launch: LaunchParams };
 
+/** An asset the first screen needs: a unique alias and a path relative to the assets root. Renderer-neutral. */
+export type PreloadAsset = { alias: string; src: string };
+
+/**
+ * How a game's renderer joins the boot. The core never imports a renderer: a game that draws its first screen
+ * with one supplies these hooks, and each hook loads the renderer through import() so it stays out of the boot
+ * bundle. A plain React game supplies none.
+ */
+export type RendererStartup = {
+  /** Loads `preload` during boot; reports progress through `options.onProgress`, rejects on failure. */
+  preload?(assets: PreloadAsset[], options: QueueOptions): Promise<void>;
+  /** Early renderer preparation while the network is busy. Its failure never fails the boot. */
+  warmup?(): Promise<void>;
+  /** The loading overlay stays until the critical scene reports its first frame (core/boot/startup.ts). */
+  awaitCriticalScene?: boolean;
+};
+
 /** What a game supplies. The core boots it, the game renders it. */
 export type GameDefinition<Api extends { init(): Promise<Init> }, Init extends CoreInit> = {
   id: string;
   title: string;
   /**
-   * 'pixi': the first screen has a Pixi stage marked `critical`; the boot warms the renderer early and keeps
-   * the loading overlay until that stage has drawn. 'dom': plain React, Pixi is never loaded by the boot.
+   * What the first screen renders with, for game selection and tooling. 'pixi' games also supply `startup`
+   * (`pixiStartup` from pixi/startup); 'dom' games are plain React and supply none.
    */
   renderer: 'pixi' | 'dom';
+  /** Renderer hooks the boot runs; omitted for a plain React game. */
+  startup?: RendererStartup;
   /**
    * The game's own translation dictionaries, one dynamic import per language (how translations work: src/core/i18n/index.ts):
    * `{ en: () => import('./i18n/en') }`. Must include `en`, the fallback. Only the selected language is loaded.
    */
   translations?: { en: DictionaryLoader } & Record<string, DictionaryLoader>;
-  /** Assets the first screen needs (Pixi games), loaded during boot. Everything else loads on demand. */
-  preload: StageAsset[];
+  /** Assets the first screen needs, loaded during boot by `startup.preload`. Everything else loads on demand. */
+  preload: PreloadAsset[];
   createApi(launch: LaunchParams): Api;
   /**
    * The game screen, as a dynamic import, e.g. `() => import('./MyScreen').then((m) => m.MyScreen)`.

@@ -1,5 +1,5 @@
 // Renderer-independent loading helpers: timeout, retry, bounded concurrency, de-duplication, cancellation.
-// Used by the boot for fonts and session init, and by core/pixi/preload for Pixi assets.
+// Used by the boot for fonts and session init, and by pixi/preload for Pixi assets.
 
 export type LoadErrorCode = 'TIMEOUT' | 'FAILED' | 'ABORTED';
 

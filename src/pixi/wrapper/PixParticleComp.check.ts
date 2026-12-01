@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/wrapper/PixParticleComp.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/wrapper/PixParticleComp.check.ts
 // The burst numbers: launch velocity, one physics step, how a burst ends, and config validation.
 import assert from 'node:assert/strict';
 

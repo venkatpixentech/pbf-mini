@@ -25,7 +25,7 @@ aliased `core/...` modules. Each is listed in the `check` script in `package.jso
 | `scripts/check-games.mjs` (`check:games`) | Game folder names are lowercase letters and digits; each game has `index.ts` default-exporting `defineGame(...)`; no game imports another; each game's `*.check.ts` is in the `check` script | `ok (accacrash, higherlower, lastmanstanding)` |
 | `src/core/services/services.check.ts` | Money rounding and comparison, `RoundEngine` phases | `ok` |
 | `src/core/boot/loadQueue.check.ts` | Bounded concurrency, de-duplication, progress, retry, timeout, failure, abort | `ok` |
-| `src/core/pixi/viewConfig.check.ts` | View config validators | `ok` |
+| `src/pixi/viewConfig.check.ts` | View config validators | `ok` |
 | `src/games/higherlower/api/mockServer.check.ts` | Stakes, settle, cash out, errors, simulated RTP | single-pick RTP 0.9518 over 20000 rounds |
 | `src/games/accacrash/api/mockServer.check.ts` | Bets, cash out, crash distribution, boosts | P(M>=2) 0.480, simulated RTP 0.9419, 1029/2000 runs boosted |
 | `src/games/lastmanstanding/api/mockServer.check.ts` | Stake, fixtures, picks, cash out, loss, ladder | round-1 return 0.9456 over 6000 games |

@@ -231,7 +231,7 @@ export function validateElements(elements: ElementConfig[], where = 'elements'):
 
 /**
  * One Spine asset: a skeleton file (`.json` or `.skel`) and its atlas (`.atlas`, which names the page images).
- * `src` values are relative to the assets root, like StageAsset. Loaded and shared through core/pixi/wrapper/SpineAssets.
+ * `src` values are relative to the assets root, like StageAsset. Loaded and shared through pixi/wrapper/SpineAssets.
  */
 export type SpineAssetDef = { id: string; skeleton: string; atlas: string };
 

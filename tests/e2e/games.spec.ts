@@ -18,6 +18,33 @@ for (const game of GAMES) {
       expect(marks.includes('pbf:renderer'), 'Pixi stage created only for Pixi games').toBe(game.pixi);
     });
 
+    // The boot runs a game's renderer hooks (game.startup) and nothing else: Pixi games warm the renderer, preload
+    // their critical assets and keep the overlay until the first frame; a DOM game runs none of these steps.
+    test('startup runs the renderer hooks of Pixi games only', async ({ page }) => {
+      await openGame(page, game.id);
+      const at = await page.evaluate(() =>
+        Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, m.startTime])),
+      );
+      const rendererMarks = ['pbf:renderer-warm', 'pbf:critical-assets', 'pbf:renderer', 'pbf:first-render'];
+      if (!game.pixi) {
+        expect(
+          rendererMarks.filter((m) => m in at),
+          'renderer marks in a DOM game',
+        ).toEqual([]);
+        return;
+      }
+      expect(at['pbf:renderer-warm'], 'renderer warmed during boot').toBeDefined();
+      expect(at['pbf:first-render'], 'critical scene drawn').toBeDefined();
+      expect(at['pbf:first-render'], 'overlay waits for the first frame').toBeLessThanOrEqual(at['pbf:playable']);
+      if (game.id === 'higherlower') {
+        // the only game with first-screen assets (Acca Crash draws its curve from code and preloads nothing)
+        expect(at['pbf:critical-assets'], 'critical assets preloaded').toBeDefined();
+        expect(at['pbf:critical-assets'], 'assets preloaded before the screen mounts').toBeLessThanOrEqual(
+          at['pbf:critical'],
+        );
+      }
+    });
+
     test('a click changes the game state', async ({ page }) => {
       await openGame(page, game.id);
       await dismissIntro(page);

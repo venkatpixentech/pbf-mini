@@ -2,8 +2,8 @@
 // The card config and the game-level Pixi config (with its confetti) are valid and the card face binds only keys the scene supplies.
 import assert from 'node:assert/strict';
 
-import { validateCanvas, validateElements } from '../../../../core/pixi/viewConfig.ts';
-import { validatePixiConfig } from '../../../../core/pixi/GameConfigProxy.ts';
+import { validateCanvas, validateElements } from '../../../../pixi/viewConfig.ts';
+import { validatePixiConfig } from '../../../../pixi/GameConfigProxy.ts';
 import { higherLowerPixiConfig } from './game.config.ts';
 import { BACK, cardRevealConfig, FACE, VS } from './cardReveal.config.ts';
 

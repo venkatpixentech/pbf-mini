@@ -1,7 +1,7 @@
 // Config for the Acca Crash curve canvas. Edit this file to change how much of the screen the canvas takes,
 // the colours, line widths, grid levels and the text labels. CrashCurveScene only draws the live curve
 // and places these elements.
-import type { ElementConfig } from 'core/pixi/viewConfig';
+import type { ElementConfig } from 'pixi/viewConfig';
 
 import type { AccaKey } from '../../i18n';
 

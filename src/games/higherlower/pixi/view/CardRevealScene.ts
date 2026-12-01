@@ -1,9 +1,9 @@
 import { type Container as ContainerType, Container, Text, type Ticker } from 'pixi.js';
 
-import { ease, window01 } from 'core/pixi/AnimationServiceProxy';
-import { buildElements } from 'core/pixi/buildView';
-import type { PixiScene, SceneContext, StageAsset } from 'core/pixi/scene';
-import { startBurst } from 'core/pixi/wrapper/PixParticleComp';
+import { ease, window01 } from 'pixi/AnimationServiceProxy';
+import { buildElements } from 'pixi/buildView';
+import type { PixiScene, SceneContext, StageAsset } from 'pixi/scene';
+import { startBurst } from 'pixi/wrapper/PixParticleComp';
 
 import { TIER_COLORS, type Tier } from '../config/tier';
 import { BACK, CARD, cardRevealConfig, FACE, NATIONS, type Nation, VS } from '../config/cardReveal.config';

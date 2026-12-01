@@ -6,14 +6,14 @@ import { Assets, Cache, CanvasTextMetrics, Texture } from 'pixi.js';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { AssetLoader, assetRegistry } from 'core/pixi/AssetLoader';
-import type { SceneInteraction } from 'core/pixi/InteractionStep';
-import type { AssetLease } from 'core/pixi/AssetRegistry';
-import { DeviceProxy } from 'core/pixi/DeviceConfigProxy';
-import { PixiStage, type StageError } from 'core/pixi/PixiStage';
-import { UIUtil } from 'core/pixi/UIUtilService';
-import { PixAnimatedSprite } from 'core/pixi/wrapper/PixAnimatedSprite';
-import { remoteImageStats } from 'core/pixi/wrapper/PixDynamicSprite';
+import { AssetLoader, assetRegistry } from 'pixi/AssetLoader';
+import type { SceneInteraction } from 'pixi/InteractionStep';
+import type { AssetLease } from 'pixi/AssetRegistry';
+import { DeviceProxy } from 'pixi/DeviceConfigProxy';
+import { PixiStage, type StageError } from 'pixi/PixiStage';
+import { UIUtil } from 'pixi/UIUtilService';
+import { PixAnimatedSprite } from 'pixi/wrapper/PixAnimatedSprite';
+import { remoteImageStats } from 'pixi/wrapper/PixDynamicSprite';
 
 import { assetsOf, game, type Kind } from './pixi/config/game.config';
 import {

@@ -5,7 +5,7 @@
 // A game writes its object as `{ ... } satisfies PixiGameConfig` in pixi/config/game.config.ts.
 // Plain TypeScript with no Pixi import, so it can be checked in Node.
 import { type BurstConfig, validateBurst } from './wrapper/PixParticleStep.ts';
-import { type SoundGameConfig, validateSoundConfig } from '../audio/SoundConfig.ts';
+import { type SoundGameConfig, validateSoundConfig } from '../core/audio/SoundConfig.ts';
 import type { StageAsset } from './scene.ts';
 import type { Fit } from './layout.ts';
 import {

@@ -1,8 +1,8 @@
 // Config of the display harness, laid out like a game's pixi/config/game.config.ts: the assets, bundles and design size
 // the shared core reads, and the view's element list. PBF game 1 art (an atlas and a bitmap font) and a core font stand in
 // for a game's own assets.
-import type { PixiGameConfig } from 'core/pixi/GameConfigProxy';
-import type { AssetDef, ElementConfig, InteractionConfig } from 'core/pixi/viewConfig';
+import type { PixiGameConfig } from 'pixi/GameConfigProxy';
+import type { AssetDef, ElementConfig, InteractionConfig } from 'pixi/viewConfig';
 
 const badges: AssetDef = { kind: 'atlas', alias: 'badges', src: 'displayprobe/images/{res}/badges.json' };
 const digits: AssetDef = { kind: 'bmpfont', alias: 'digits', src: 'displayprobe/fonts/digits.fnt' };

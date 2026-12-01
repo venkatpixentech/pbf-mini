@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/layout.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/layout.check.ts
 // Fit scales, letterboxing and anchors, including the sizes a stage really has (tiny frames, zero before the first resize).
 import assert from 'node:assert/strict';
 

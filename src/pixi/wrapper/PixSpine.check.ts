@@ -1,4 +1,4 @@
-// Self-check: node --experimental-strip-types --no-warnings src/core/pixi/wrapper/PixSpine.check.ts
+// Self-check: node --experimental-strip-types --no-warnings src/pixi/wrapper/PixSpine.check.ts
 // The numbers behind PixSpine: fit-to-box placement, animation start times, error texts.
 import assert from 'node:assert/strict';
 

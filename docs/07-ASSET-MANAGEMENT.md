@@ -55,8 +55,8 @@ Slow 4G before the change (doc 05).
 ## Loading
 
 - Pixi assets the first screen draws go in `defineGame({ preload })`; the boot loads them through
-  `core/pixi/preload.ts` (bounded concurrency, retry, timeout). Stages list their own `assets`; those are
-  ref counted per alias (`core/pixi/stageAssets.ts`), so a texture shared by two stages survives one of them
+  `pixi/preload.ts` (bounded concurrency, retry, timeout). Stages list their own `assets`; those are
+  ref counted per alias (`pixi/stageAssets.ts`), so a texture shared by two stages survives one of them
   unmounting, and are released on unmount.
 - DOM images (`<img>`) use `assetUrl()` too (Acca Crash flags).
 - Everything not needed for the first screen loads after `pbf:playable`.

@@ -6,15 +6,18 @@
 // 3. it has a mock backend self-check (*.check.ts) that `npm run check` actually runs  [Portion 8]
 // 4. index.ts declares renderer: 'pixi' | 'dom' and loadScreen, and stays light: it never imports its screen or a
 //    scene class (only api/ and *.config files), so Pixi cannot leak into the boot bundle  [Portion 1]
-// 5. a renderer: 'dom' game never imports pixi.js or core/pixi (it would load Pixi silently)  [Portion 4]
+//    A 'pixi' game declares startup (pixiStartup), a 'dom' game does not: the boot itself never loads a renderer.
+// 5. a renderer: 'dom' game never imports pixi.js, @pixi/*, Spine or src/pixi (it would load Pixi silently)  [Portion 4]
 // 6. a renderer: 'pixi' game has a <PixiStage critical> (the loading overlay waits for it)  [Portion 4]
 // 7. screens are built on the shared GameLayout, and never reach for its CSS classes (use core/ui/GameLayout)  [Portion 3]
-// 8. src/core never imports a game and never names one (core stays independent of individual games)  [Portion 1]
+// 8. src/core and src/pixi never import a game and never name one (shared code stays independent of games)  [Portion 1]
 // 9. a game that declares translations has English ({ en: ... }) and an i18n/en.ts dictionary  [Portion 6]
-// 10. src/core/boot never imports pixi.js or core/pixi statically, only through import()  [Portion 4]
-// 11. the Spine runtime is never imported statically, and only core/pixi/wrapper/SpineRuntime.ts may import() it  [Phase 2]
+// 10. src/core never depends on Pixi in any form: no pixi.js, @pixi/*, Spine or src/pixi import, whether static,
+//     `import type`, import() or `export ... from`. src/pixi may import src/core, never the reverse. The detector
+//     proves itself on planted violations before it runs (a negative test), so a broken pattern fails the check.
+// 11. the Spine runtime is never imported statically, and only pixi/wrapper/SpineRuntime.ts may import() it  [Phase 2]
 // 12. nothing under src or tests imports legacy/, the temporary reference copy of the old framework  [Phase 3]
-// 13. src/core/audio never imports Pixi  [Phase 5]
+// 13. src/core/audio never imports Pixi  [Phase 5] (now covered by 10, which holds for all of src/core)
 // 14. the boot never imports core/audio or core/host statically  [Phase 5]
 // 15. src/core/host never posts a message to "*"  [Phase 6]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -35,6 +38,38 @@ const walk = (dir) =>
     const p = join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
+
+const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+/** Every module specifier in a file: static, `import type`, import(), `export ... from` and bare imports. */
+const importsOf = (file, code = text(file)) => [...stripComments(code).matchAll(IMPORT_SPEC)].map((m) => m[1]);
+
+// The Pixi layer: the pixi.js and @pixi/* packages, the Spine runtime, and src/pixi (by alias or relative path).
+const PIXI_DIR = resolve('src/pixi');
+const isPixiImport = (file, spec) =>
+  /^(pixi\.js$|pixi\/|@pixi\/|@esotericsoftware\/spine-)/.test(spec) ||
+  (spec.startsWith('.') && `${resolve(dirname(file), spec)}${sep}`.startsWith(`${PIXI_DIR}${sep}`));
+
+// 10 (negative test). The detector must flag every form of a core -> pixi import, or the boundary check proves nothing.
+{
+  const probe = resolve('src/core/boot/__probe__.ts');
+  const planted = {
+    static: "import { PixiStage } from 'pixi/PixiStage';",
+    type: "import type { StageAsset } from 'pixi/scene';",
+    dynamic: "const m = await import('pixi/preload');",
+    reexport: "export { pixiStartup } from 'pixi/startup';",
+    star: "export * from 'pixi/scene';",
+    relative: "import { warmRenderer } from '../../pixi/warmup';",
+    package: "import { Assets } from 'pixi.js';",
+    scoped: "import { Button } from '@pixi/ui';",
+  };
+  for (const [form, line] of Object.entries(planted))
+    if (!importsOf(probe, line).some((spec) => isPixiImport(probe, spec)))
+      problems.push(`check-games: the core -> pixi detector misses a ${form} import (${line})`);
+  const allowed = ["import { assetUrl } from 'core/boot/assetUrl';", "import { x } from './pixiLike';", '// pixi/scene'];
+  for (const line of allowed)
+    if (importsOf(probe, line).some((spec) => isPixiImport(probe, spec)))
+      problems.push(`check-games: the core -> pixi detector wrongly flags ${line}`);
+}
 
 for (const id of ids) {
   const root = join(gamesDir, id);
@@ -79,6 +114,12 @@ for (const id of ids) {
   if (index) {
     if (!renderer) problems.push(`${where}/index.ts: must declare renderer: 'pixi' or renderer: 'dom'`);
     if (!/loadScreen:/.test(index)) problems.push(`${where}/index.ts: must declare loadScreen: () => import('./...')`);
+    // the boot is renderer-neutral: a Pixi game brings its own startup hooks, a DOM game none
+    const startup = /^\s*startup:/m.test(index);
+    if (renderer === 'pixi' && !startup)
+      problems.push(`${where}/index.ts: renderer is 'pixi' but no startup: pixiStartup (pixi/startup)`);
+    if (renderer === 'dom' && startup)
+      problems.push(`${where}/index.ts: renderer is 'dom' but declares startup hooks; a DOM game needs none`);
     for (const [, spec] of index.matchAll(/^import[^;]*?from\s+['"](\.[^'"]*)['"]/gms)) {
       const ok = /^\.\/api\//.test(spec) || /\.config$/.test(spec);
       if (!ok)
@@ -90,8 +131,9 @@ for (const id of ids) {
   // 5. DOM games never import Pixi
   if (renderer === 'dom')
     for (const f of sources)
-      if (/from\s+['"](pixi\.js|core\/pixi\/[^'"]*)['"]/.test(text(f)))
-        problems.push(`${rel(f)}: renderer is 'dom' but imports Pixi (set renderer: 'pixi' or remove the import)`);
+      for (const spec of importsOf(f))
+        if (isPixiImport(f, spec))
+          problems.push(`${rel(f)}: renderer is 'dom' but imports "${spec}" (set renderer: 'pixi' or remove the import)`);
   // 6. Pixi games mark their critical stage
   if (renderer === 'pixi' && !sources.some((f) => /<PixiStage\b[^>]*\bcritical\b/s.test(text(f))))
     problems.push(`${where}: renderer is 'pixi' but no <PixiStage critical> was found; the loading overlay needs one`);
@@ -118,28 +160,29 @@ for (const id of ids) {
   }
 }
 
-// 8. core independence (comments are ignored)
-const stripComments = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-for (const f of walk(resolve('src/core')).filter((x) => /\.(ts|tsx)$/.test(x))) {
-  const code = stripComments(text(f));
-  // self-checks (*.check.ts) are exempt: i18n.check.ts deliberately loads every game's dictionary
-  const imports = f.endsWith('.check.ts') ? [] : [...code.matchAll(IMPORT_SPEC)].map((m) => m[1]);
-  if (imports.some((spec) => /^(games\/|(\.\.\/)+games\/)/.test(spec))) problems.push(`${rel(f)}: core imports a game`);
-  for (const id of ids)
-    if (new RegExp(`\\b${id}\\b`, 'i').test(code)) problems.push(`${rel(f)}: core names the game "${id}"`);
-}
-
-// 10. the boot never imports Pixi or core/pixi statically (only through import()), so Pixi stays out of the boot bundle
-for (const f of walk(resolve('src/core/boot')).filter((x) => /\.(ts|tsx)$/.test(x) && !x.endsWith('.check.ts')))
-  for (const m of stripComments(text(f)).matchAll(/^\s*import\b([^;]*?)from\s+['"]([^'"]+)['"]/gms)) {
-    const isTypeOnly = /^\s*import\s+type\b/.test(m[0]);
-    if (/^(pixi\.js|core\/pixi\/|(\.\.\/)+pixi\/)/.test(m[2]) && !isTypeOnly)
-      problems.push(`${rel(f)}: statically imports "${m[2]}"; the boot loads Pixi only through import()`);
+// 8. shared code is independent of games: src/core and src/pixi (comments are ignored)
+for (const shared of ['src/core', 'src/pixi'])
+  for (const f of walk(resolve(shared)).filter((x) => /\.(ts|tsx)$/.test(x))) {
+    const code = stripComments(text(f));
+    // self-checks (*.check.ts) are exempt: i18n.check.ts deliberately loads every game's dictionary
+    const imports = f.endsWith('.check.ts') ? [] : importsOf(f);
+    const intoGames = (spec) =>
+      spec.startsWith('games/') || (spec.startsWith('.') && rel(resolve(dirname(f), spec)).startsWith('src/games/'));
+    if (imports.some(intoGames)) problems.push(`${rel(f)}: ${shared} imports a game`);
+    for (const id of ids)
+      if (new RegExp(`\\b${id}\\b`, 'i').test(code)) problems.push(`${rel(f)}: ${shared} names the game "${id}"`);
   }
 
+// 10. src/core never depends on Pixi, in any form (the detector proved itself above). A React-only game uses
+// src/core alone; a Pixi game's own startup hooks (pixi/startup) load the renderer through import().
+for (const f of walk(resolve('src/core')).filter((x) => /\.(ts|tsx)$/.test(x)))
+  for (const spec of importsOf(f))
+    if (isPixiImport(f, spec))
+      problems.push(`${rel(f)}: imports "${spec}"; src/core must not depend on Pixi (src/pixi may import src/core)`);
+
 // 11. the Spine runtime is lazy: nothing imports it statically (that would put it in the importer's chunk, and the boot
-// chunk for a boot file), and only src/core/pixi/wrapper/SpineRuntime.ts may load it, through import(). `import type` is fine.
-const SPINE_RUNTIME_FILE = 'src/core/pixi/wrapper/SpineRuntime.ts';
+// chunk for a boot file), and only src/pixi/wrapper/SpineRuntime.ts may load it, through import(). `import type` is fine.
+const SPINE_RUNTIME_FILE = 'src/pixi/wrapper/SpineRuntime.ts';
 const SPINE_IMPORT =
   /(import\s+type\b[^;]*?from\s*|import\s*\(\s*|(?:import|export)\b[^;]*?from\s*|import\s+)['"](@pixi\/spine-pixi|@esotericsoftware\/spine-[^'"]*)['"]/gs;
 for (const f of walk(resolve('src')).filter((x) => /\.(ts|tsx)$/.test(x)))
@@ -160,11 +203,7 @@ for (const f of [...walk(resolve('src')), ...walk(resolve('tests'))].filter((x) 
     if (/(^|\/)legacy\//.test(m[1]))
       problems.push(`${rel(f)}: imports "${m[1]}" (legacy/ is a reference copy: adapt the file into src/core instead)`);
 
-// 13. src/core/audio is renderer-independent: it never imports Pixi (a DOM game can have sound)  [Phase 5]
-for (const f of walk(resolve('src/core/audio')).filter((x) => /\.(ts|tsx)$/.test(x)))
-  for (const m of stripComments(text(f)).matchAll(IMPORT_SPEC))
-    if (/^(pixi\.js|core\/pixi\/|(\.\.\/)+pixi\/)/.test(m[1]))
-      problems.push(`${rel(f)}: imports "${m[1]}"; core/audio must not depend on Pixi`);
+// 13. src/core/audio is renderer-independent (a DOM game can have sound): enforced by rule 10 for all of src/core.
 
 // 14. optional services are lazy: the boot never imports core/audio or core/host statically (only through import())  [Phase 5]
 for (const f of walk(resolve('src/core/boot')).filter((x) => /\.(ts|tsx)$/.test(x) && !x.endsWith('.check.ts')))

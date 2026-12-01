@@ -1,6 +1,6 @@
 // Config for the win confetti burst: how many pieces, their size and colours, how they fly and fade.
-// It is drawn inside the card stage by the shared startBurst (core/pixi/wrapper/PixParticleComp.ts).
-import type { BurstConfig } from 'core/pixi/wrapper/PixParticleStep';
+// It is drawn inside the card stage by the shared startBurst (pixi/wrapper/PixParticleComp.ts).
+import type { BurstConfig } from 'pixi/wrapper/PixParticleStep';
 
 export const confettiConfig: BurstConfig = {
   count: 60,
