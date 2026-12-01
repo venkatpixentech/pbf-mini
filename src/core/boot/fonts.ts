@@ -22,6 +22,8 @@ export function installFonts(): void {
       `@font-face{font-family:'${family}';src:url('${assetUrl(fontPath(file))}') format('woff2');font-weight:${weight};font-display:swap}`,
   ).join('');
   document.head.appendChild(style);
-  // desktop background (only requested where styles.css uses it: wider than 768 px, after pbf:playable)
-  document.documentElement.style.setProperty('--pbf-desktop-bg', `url('${assetUrl('common/images/desktopBg.png')}')`);
+  // desktop background (only requested where styles.css uses it: wider than 768 px, after pbf:playable). A url() in a
+  // custom property resolves against the stylesheet, not the page, so it must be absolute.
+  const bg = new URL(assetUrl('common/images/desktopBg.png'), document.baseURI).href;
+  document.documentElement.style.setProperty('--pbf-desktop-bg', `url('${bg}')`);
 }
