@@ -102,3 +102,36 @@ test('WebGL context lost and never restored: the stage rebuilds after 3 s and th
   await expect(page.getByText('Display error (context-lost)')).toHaveCount(0, { timeout: 10_000 });
   expect(await page.locator('canvas').count()).toBe(1);
 });
+
+test('the ticker stays stopped while the WebGL context is lost, even when the tab becomes visible, and runs again once it is back', async ({
+  page,
+}) => {
+  await page.goto('/displayharness/?full=R');
+  await page.getByTestId('mount-R').click();
+  await page.waitForFunction(() => !!(window as any).__display?.stages?.R, undefined, { timeout: 20_000 });
+  const running = () => page.evaluate(() => !!(window as any).__display.stages.R.app.ticker.started);
+  expect(await running()).toBe(true);
+
+  await page.evaluate(() => {
+    const canvas = (window as any).__display.stages.R.app.canvas as HTMLCanvasElement;
+    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext;
+    const ext = gl.getExtension('WEBGL_lose_context')!;
+    (window as any).__lose = ext;
+    ext.loseContext();
+  });
+  await expect.poll(running).toBe(false);
+
+  // the tab is hidden and shown again while the context is still lost: nothing may start the ticker
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await setHidden(true);
+  await setHidden(false);
+  await page.waitForTimeout(200);
+  expect(await running(), 'visible again but the context is lost').toBe(false);
+
+  await page.evaluate(() => (window as any).__lose.restoreContext());
+  await expect.poll(running, { timeout: 5_000 }).toBe(true);
+});

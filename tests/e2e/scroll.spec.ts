@@ -197,6 +197,50 @@ test.describe('Scroll strip (mouse)', () => {
     expect(await R(page).scrollX()).not.toBe(frozen);
   });
 
+  test('a drag that is still held when the stage blocks ends there: moving the pointer on return does not scroll', async ({
+    page,
+  }) => {
+    await open(page, 'R');
+    const box = await R(page).box();
+    const from = { x: box.x + box.width - 40, y: box.y + 80 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 120, from.y, { steps: 6 });
+    await page.waitForTimeout(300); // let any momentum die: the strip is held still
+    // the stage blocks while the button is held, and the release is let go elsewhere: the page never sees a pointerup
+    await page.getByTestId('pause-R').evaluate((el) => (el as HTMLElement).click());
+    await page.waitForTimeout(100);
+    await page.getByTestId('resume-R').evaluate((el) => (el as HTMLElement).click());
+    const stopped = await R(page).scrollX();
+    expect(stopped).toBeGreaterThan(50); // it did scroll with the drag
+    // back on the page the pointer just moves, no button down
+    await page.evaluate(
+      ([x0, x1, y]) => {
+        const canvas = (window as any).__display.stages.R.app.canvas as HTMLCanvasElement;
+        for (let i = 0; i <= 8; i++)
+          canvas.dispatchEvent(
+            new PointerEvent('pointermove', {
+              pointerId: 1,
+              pointerType: 'mouse',
+              clientX: x0 + ((x1 - x0) * i) / 8,
+              clientY: y,
+              buttons: 0,
+              bubbles: true,
+            }),
+          );
+      },
+      [box.x + 100, box.x + 400, box.y + 120],
+    );
+    await page.waitForTimeout(250);
+    expect(await R(page).scrollX(), 'plain movement must not scroll').toBeCloseTo(stopped, 0);
+    await page.mouse.up(); // tidy the real button state
+
+    // a new drag still works
+    await drag(page, { x: box.x + box.width - 40, y: box.y + 80 }, -150);
+    await page.waitForTimeout(300);
+    expect(await R(page).scrollX()).toBeGreaterThan(stopped);
+  });
+
   test('unmount releases the wheel listener, the ticker callback and every signal', async ({ page }) => {
     await open(page, 'R');
     const during = await page.evaluate(() => (window as any).__listeners['document:wheel'] ?? 0);

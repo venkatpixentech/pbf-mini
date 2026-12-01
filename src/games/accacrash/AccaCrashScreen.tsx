@@ -58,6 +58,8 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   const [history, setHistory] = useState(init.history);
   const [panelStake, setPanelStake] = useState<[number, number]>([stakes[0], stakes[0]]);
   const [panelAuto, setPanelAuto] = useState<[number | null, number | null]>([null, null]);
+  // micro frames: which panel's stake/Auto settings are open (kept in React, so a resize never loses them)
+  const [settingsOpen, setSettingsOpen] = useState<[boolean, boolean]>([false, false]);
   const [bets, setBets] = useState<Bet[]>([]);
   const [live, setLive] = useState<{ points: Array<[number, number]>; multiplier: number; crashed: boolean }>({
     points: [],
@@ -420,77 +422,104 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
               const bet = bets.find((b) => b.panel === p);
               const locked = !betting || !!bet;
               const value = phase === 'running' && bet?.status === 'placed' ? bet.stake * live.multiplier : 0;
+              const open = settingsOpen[p] && !locked;
+              const label = p === 0 ? 'A' : 'B';
               return (
-                <div className="acca-panel pbf-card pbf-rise" style={{ animationDelay: `${p * 120}ms` }} key={p}>
-                  <div className="acca-auto">
-                    <label className="acca-switch">
-                      <input
-                        type="checkbox"
-                        checked={panelAuto[p] !== null}
-                        disabled={locked}
-                        onChange={(e) => setAuto(p, e.target.checked ? autoOptions[1] : null)}
-                      />
-                      <span aria-hidden="true" />
-                      Auto
-                    </label>
-                    {panelAuto[p] !== null && (
-                      <select
-                        aria-label={`Auto cash-out panel ${p + 1}`}
-                        value={panelAuto[p] ?? ''}
-                        disabled={locked}
-                        onChange={(e) => setAuto(p, Number(e.target.value))}
-                      >
-                        {autoOptions.map((a) => (
-                          <option key={a} value={a}>
-                            {a}x
-                          </option>
-                        ))}
-                      </select>
+                <div
+                  className="acca-panel pbf-card pbf-rise"
+                  style={{ animationDelay: `${p * 120}ms` }}
+                  data-settings={open ? 'open' : 'closed'}
+                  key={p}
+                >
+                  <div className="acca-panel-head">
+                    <b>{label}</b>
+                    <span>
+                      {money(bet?.stake ?? panelStake[p])}
+                      {panelAuto[p] !== null ? ` · ${panelAuto[p]}x` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Bet settings ${label}`}
+                      aria-expanded={open}
+                      disabled={locked}
+                      onClick={() => setSettingsOpen((s) => (p === 0 ? [!s[0], s[1]] : [s[0], !s[1]]))}
+                    >
+                      {open ? '✓' : '⚙'}
+                    </button>
+                  </div>
+                  <div className="acca-settings">
+                    <div className="acca-auto">
+                      <label className="acca-switch">
+                        <input
+                          type="checkbox"
+                          checked={panelAuto[p] !== null}
+                          disabled={locked}
+                          onChange={(e) => setAuto(p, e.target.checked ? autoOptions[1] : null)}
+                        />
+                        <span aria-hidden="true" />
+                        Auto
+                      </label>
+                      {panelAuto[p] !== null && (
+                        <select
+                          aria-label={`Auto cash-out panel ${p + 1}`}
+                          value={panelAuto[p] ?? ''}
+                          disabled={locked}
+                          onChange={(e) => setAuto(p, Number(e.target.value))}
+                        >
+                          {autoOptions.map((a) => (
+                            <option key={a} value={a}>
+                              {a}x
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    <div className="acca-stepper">
+                      <button type="button" aria-label="Lower stake" disabled={locked} onClick={() => stepStake(p, -1)}>
+                        −
+                      </button>
+                      <b>{money(bet?.stake ?? panelStake[p])}</b>
+                      <button type="button" aria-label="Raise stake" disabled={locked} onClick={() => stepStake(p, 1)}>
+                        +
+                      </button>
+                    </div>
+                    <StakeChips
+                      stakes={stakes.slice(0, 4)}
+                      value={panelStake[p]}
+                      onChange={(s) => setStakeFor(p, s)}
+                      currency={currency}
+                      disabled={locked}
+                      label={`Quick stake panel ${p + 1}`}
+                    />
+                  </div>
+                  <div className="acca-action">
+                    {betting && !bet && (
+                      <button className="pbf-btn" disabled={busy} onClick={() => placeBetAction(p)}>
+                        Bet {money(panelStake[p])}
+                      </button>
+                    )}
+                    {betting && bet && (
+                      <button className="pbf-btn secondary" disabled={busy} onClick={() => cancelBetAction(p)}>
+                        Cancel
+                      </button>
+                    )}
+                    {phase === 'running' && bet?.status === 'placed' && (
+                      <button className="pbf-btn coin" onClick={() => doCashOut(p)}>
+                        Cash out {money(value)}
+                      </button>
+                    )}
+                    {bet?.status === 'cashed' && (
+                      <p className="acca-result win">
+                        Won {money(bet.payout)} at {bet.cashedAt!.toFixed(2)}x
+                      </p>
+                    )}
+                    {bet?.status === 'lost' && <p className="acca-result lose">Lost {money(bet.stake)}</p>}
+                    {!betting && !bet && (
+                      <button className="pbf-btn" disabled>
+                        Wait
+                      </button>
                     )}
                   </div>
-                  <div className="acca-stepper">
-                    <button type="button" aria-label="Lower stake" disabled={locked} onClick={() => stepStake(p, -1)}>
-                      −
-                    </button>
-                    <b>{money(bet?.stake ?? panelStake[p])}</b>
-                    <button type="button" aria-label="Raise stake" disabled={locked} onClick={() => stepStake(p, 1)}>
-                      +
-                    </button>
-                  </div>
-                  <StakeChips
-                    stakes={stakes.slice(0, 4)}
-                    value={panelStake[p]}
-                    onChange={(s) => setStakeFor(p, s)}
-                    currency={currency}
-                    disabled={locked}
-                    label={`Quick stake panel ${p + 1}`}
-                  />
-                  {betting && !bet && (
-                    <button className="pbf-btn" disabled={busy} onClick={() => placeBetAction(p)}>
-                      Bet {money(panelStake[p])}
-                    </button>
-                  )}
-                  {betting && bet && (
-                    <button className="pbf-btn secondary" disabled={busy} onClick={() => cancelBetAction(p)}>
-                      Cancel
-                    </button>
-                  )}
-                  {phase === 'running' && bet?.status === 'placed' && (
-                    <button className="pbf-btn coin" onClick={() => doCashOut(p)}>
-                      Cash out {money(value)}
-                    </button>
-                  )}
-                  {bet?.status === 'cashed' && (
-                    <p className="acca-result win">
-                      Won {money(bet.payout)} at {bet.cashedAt!.toFixed(2)}x
-                    </p>
-                  )}
-                  {bet?.status === 'lost' && <p className="acca-result lose">Lost {money(bet.stake)}</p>}
-                  {!betting && !bet && (
-                    <button className="pbf-btn" disabled>
-                      Wait
-                    </button>
-                  )}
                 </div>
               );
             })}

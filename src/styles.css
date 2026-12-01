@@ -1,38 +1,5 @@
-/* PBF theme: tokens from the Playbook Fusion design system (prototype bundles), fonts from PBF's own asset pack.
-   Fonts are WOFF2 (lossless conversion of PBF's TTF/OTF) and live in src so the build hashes them (immutable
-   caching, correct URLs at any deployment path). The four weights the first screen uses are preloaded by
-   the startup-hints plugin in vite.config.ts; Demi (600) loads on first use. */
-@font-face {
-  font-family: 'Degular';
-  src: url('./core/assets/fonts/Degular-Black.woff2') format('woff2');
-  font-weight: 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Degular';
-  src: url('./core/assets/fonts/Degular-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Avenir Next';
-  src: url('./core/assets/fonts/AvenirNextLTPro-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Avenir Next';
-  src: url('./core/assets/fonts/AvenirNextLTPro-Demi.woff2') format('woff2');
-  font-weight: 600;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Avenir Next';
-  src: url('./core/assets/fonts/AvenirNextLTPro-Bold.woff2') format('woff2');
-  font-weight: 800;
-  font-display: swap;
-}
-
+/* PBF theme: tokens from the Playbook Fusion design system (prototype bundles), fonts from PBF's own asset pack
+   (public/assets/common/fonts, registered by core/boot/fonts.ts). */
 :root {
   color-scheme: dark;
   /* palette */
@@ -251,7 +218,7 @@ body {
    so it never competes with files the first screen needs */
 @media (min-width: 769px) {
   .pbf-decorated .app-shell {
-    background: #000 url('./core/assets/desktopBg.png') center / cover no-repeat;
+    background: #000 var(--pbf-desktop-bg) center / cover no-repeat;
   }
 }
 .app-frame {
@@ -423,7 +390,9 @@ body {
   }
 }
 /* landscape: stage left at full height, header + controls + scrolling info right */
-@container pbf-frame (orientation: landscape) and (max-height: 540px) {
+/* only when the frame can hold both columns (stage + the 260px controls column); narrower wide-and-short frames
+   keep the stacked layout, whose short-frame rules keep the stage visible */
+@container pbf-frame (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
   .pbf-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr);
@@ -555,4 +524,63 @@ body {
   min-width: 180px;
   text-align: center;
   text-decoration: none;
+}
+
+/* Micro height, any width (wide-and-short embeds as well as 200 x 200): the same one-line header as the narrow
+   frames, so the stage gets the height back. */
+@container pbf-frame (max-height: 260px) {
+  .pbf-play {
+    padding: 4px 8px 6px;
+    gap: 4px;
+  }
+  .pbf-play-head .pbf-header > :first-child {
+    min-width: 0;
+  }
+  .pbf-play-head .pbf-title {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pbf-play-head .pbf-eyebrow,
+  .pbf-play-head .pbf-balance small {
+    display: none;
+  }
+  .pbf-play-head .pbf-balance {
+    flex: none;
+    padding: 2px 8px;
+    font-size: 13px;
+  }
+}
+
+/* ---------- shared micro tier (frame 260px tall or less, e.g. 200 x 200) ----------
+   One set of sizes for every game: a game's micro rules use these tokens instead of their own numbers, and decide
+   which actions stay visible and which details sit behind a button. */
+@container pbf-frame (max-height: 260px) {
+  .pbf-layout {
+    --pbf-micro-gap: 3px;
+    --pbf-micro-pad: 3px;
+    --pbf-micro-btn: 32px; /* primary actions: bet, cash out, play, pick */
+    --pbf-micro-btn-sm: 28px; /* secondary controls: chips, steppers, toggles */
+    --pbf-micro-text: 10px;
+    --pbf-micro-text-lg: 12px;
+  }
+  .pbf-play-controls {
+    gap: var(--pbf-micro-gap);
+  }
+  .pbf-play-controls .pbf-btn {
+    min-height: var(--pbf-micro-btn);
+    padding: 2px 4px;
+    font-size: var(--pbf-micro-text-lg);
+    line-height: 1.1;
+  }
+  .pbf-play-controls .stake-chips {
+    gap: var(--pbf-micro-gap);
+  }
+  .pbf-play-controls .stake-chips button {
+    min-height: var(--pbf-micro-btn-sm);
+    padding: 2px 1px;
+    font-size: 9px;
+    letter-spacing: -0.02em;
+  }
 }

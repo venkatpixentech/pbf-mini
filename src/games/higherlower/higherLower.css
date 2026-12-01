@@ -420,3 +420,44 @@
     font-size: 13px;
   }
 }
+
+/* Micro frames (about 200 x 200, shared tokens in styles.css): one-line banner, two short rows of markets. */
+@container pbf-frame (max-height: 260px) {
+  .hol .pbf-play-head {
+    gap: 2px;
+  }
+  .hol-banner {
+    padding: 1px 8px 3px;
+  }
+  .hol-banner h2 {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .hol-banner h2 em {
+    font-size: 13px;
+  }
+  .hol-count {
+    font-size: 16px;
+    min-width: 16px;
+  }
+  .hol-banner p {
+    display: none;
+  }
+  .hol-markets {
+    gap: var(--pbf-micro-gap);
+  }
+  .hol-markets button {
+    min-height: var(--pbf-micro-btn-sm);
+    padding: 1px;
+    gap: 0;
+    font-size: 9px;
+    line-height: 1.05;
+  }
+  .hol-markets b {
+    font-size: 11px;
+  }
+  .hol-message {
+    margin: 0;
+    font-size: var(--pbf-micro-text);
+  }
+}

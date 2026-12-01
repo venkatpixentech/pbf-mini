@@ -146,19 +146,94 @@
 .acca-panel {
   container-type: inline-size;
   display: grid;
+  /* minmax(0, 1fr): children may shrink below their content width instead of pushing past the panel edge */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px;
+  min-width: 0;
+}
+.acca-panel > * {
+  min-width: 0;
 }
 @container (max-width: 200px) {
   .acca-panel .stake-chips {
     display: none;
   }
 }
+/* Narrow panel: compact the controls inside it (driven by the panel's own width, not the frame's). */
+@container (max-width: 170px) {
+  .acca-panel .acca-switch {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .acca-panel .acca-switch span {
+    width: 30px;
+    height: 18px;
+  }
+  .acca-panel .acca-switch span::after {
+    width: 12px;
+    height: 12px;
+  }
+  .acca-panel .acca-switch input:checked + span::after {
+    transform: translateX(12px);
+  }
+  .acca-panel .acca-auto select {
+    font-size: 11px;
+    padding: 3px 2px;
+  }
+  .acca-panel .acca-stepper {
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    gap: 3px;
+    padding: 3px;
+  }
+  .acca-panel .acca-stepper button {
+    height: 24px;
+    font-size: 15px;
+  }
+  .acca-panel .acca-stepper b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .acca-panel .pbf-btn {
+    min-height: 40px;
+    padding: 8px 2px;
+    font-size: 14px;
+  }
+}
+/* Very narrow panel: the "Auto" word drops (the switch shows the state), the select keeps its room. */
+@container (max-width: 140px) {
+  .acca-panel .acca-switch {
+    font-size: 0;
+    gap: 0;
+  }
+  .acca-panel .acca-auto select {
+    max-width: 64px;
+  }
+  .acca-panel .acca-stepper {
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+  }
+  .acca-panel .acca-stepper b {
+    font-size: 12px;
+  }
+  .acca-panel .pbf-btn {
+    font-size: 12px;
+    white-space: normal;
+  }
+}
 .acca-auto {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   min-height: 26px;
+  min-width: 0;
+}
+.acca-auto select {
+  min-width: 0;
+  max-width: 100%;
 }
 .acca-switch {
   display: inline-flex;
@@ -773,6 +848,29 @@
     font-size: 11px;
   }
 }
+/* Mid-small frames: trim the larger text so it does not crowd the stage. */
+@container pbf-frame (max-width: 340px) {
+  .acca-ticker {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .acca-card b {
+    font-size: 12px;
+  }
+  .acca-result {
+    min-height: 36px;
+    font-size: 12px;
+  }
+  .acca-message {
+    font-size: 12px;
+  }
+  .acca-splash-title {
+    font-size: 40px;
+  }
+  .acca-splash-preview strong {
+    font-size: 34px;
+  }
+}
 /* Short frames: the crash history is left out (it is history, not play) and the scorer cards shrink to name and
    boost, so the curve keeps a usable height. */
 @container pbf-frame (orientation: portrait) and (max-height: 420px) {
@@ -798,5 +896,137 @@
   /* the intro's decorative preview is left out so the how-to-play steps get the room */
   .acca-splash-preview {
     display: none;
+  }
+}
+
+/* Panel head (label, stake summary, settings toggle) and the two groups inside a panel. Outside the micro tier the
+   head is hidden and both groups are transparent to the layout, so the panel looks as it always did. */
+.acca-panel-head {
+  display: none;
+}
+.acca-settings,
+.acca-action {
+  display: contents;
+}
+
+/* Micro frames (about 200 x 200, shared tokens in styles.css). Both bet panels stay side by side. Each shows a head
+   (A / B, its stake and Auto summary, a settings button) and its action (Bet, Cancel, Cash out, result), so both live
+   bets and both cash-out buttons are always on screen. Stake and Auto sit behind the settings button and replace the
+   action while open (they are only editable when no bet is placed, so no action is hidden that could be used). */
+@container pbf-frame (max-height: 260px) {
+  .acca-history,
+  .acca-cards,
+  .acca-ticker {
+    display: none;
+  }
+  .acca .pbf-title .pbf-pill {
+    display: none;
+  }
+  .acca-stagewrap {
+    gap: 0;
+  }
+  .acca-panels {
+    gap: var(--pbf-micro-gap);
+  }
+  .acca-panel {
+    gap: var(--pbf-micro-gap);
+    padding: var(--pbf-micro-pad);
+  }
+  .acca-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: var(--pbf-micro-btn-sm);
+  }
+  .acca-panel-head b {
+    flex: none;
+    font: 900 var(--pbf-micro-text-lg) / 1 var(--font-display);
+  }
+  .acca-panel-head span {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 800 var(--pbf-micro-text) / 1 var(--font-body);
+    color: var(--text-secondary);
+  }
+  .acca-panel-head button {
+    flex: none;
+    width: var(--pbf-micro-btn-sm);
+    height: var(--pbf-micro-btn-sm);
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-card-hi);
+    color: var(--text-primary);
+    font: 900 14px/1 var(--font-display);
+  }
+  .acca-panel-head button:disabled {
+    opacity: 0.4;
+  }
+  .acca-panel-head button[aria-expanded='true'] {
+    background: var(--action-primary);
+    color: var(--text-on-accent);
+  }
+  .acca-settings {
+    display: none;
+  }
+  .acca-panel[data-settings='open'] .acca-settings {
+    display: grid;
+    gap: var(--pbf-micro-gap);
+  }
+  .acca-panel[data-settings='open'] .acca-action {
+    display: none;
+  }
+  .acca-action {
+    display: grid;
+    gap: var(--pbf-micro-gap);
+  }
+  .acca-panel .stake-chips {
+    display: none;
+  }
+  .acca-panel .acca-auto {
+    min-height: var(--pbf-micro-btn-sm);
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+  .acca-panel .acca-switch span {
+    width: 26px;
+    height: 16px;
+  }
+  .acca-panel .acca-switch span::after {
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+  }
+  .acca-panel .acca-switch input:checked + span::after {
+    transform: translateX(10px);
+  }
+  .acca-panel .acca-auto select {
+    min-height: var(--pbf-micro-btn-sm);
+    font-size: var(--pbf-micro-text);
+    padding: 1px 0;
+    max-width: 52px;
+  }
+  .acca-panel .acca-stepper {
+    grid-template-columns: var(--pbf-micro-btn-sm) minmax(0, 1fr) var(--pbf-micro-btn-sm);
+    padding: 1px;
+  }
+  .acca-panel .acca-stepper button {
+    height: var(--pbf-micro-btn-sm);
+    font-size: 14px;
+  }
+  .acca-panel .acca-stepper b {
+    font-size: 11px;
+  }
+  .acca-result {
+    min-height: var(--pbf-micro-btn);
+    padding: 2px;
+    font-size: var(--pbf-micro-text);
+  }
+  .acca-message {
+    font-size: var(--pbf-micro-text);
   }
 }

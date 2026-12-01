@@ -17,6 +17,7 @@ import { Signal } from './trackpad/Signal';
 import { List } from './List';
 import { Trackpad } from './trackpad/Trackpad';
 
+import type { StageInput } from '../scene';
 import type { ListOptions, ListType } from './List';
 
 export type ScrollBoxOptions = {
@@ -39,8 +40,12 @@ export type ScrollBoxOptions = {
   scrollbarFill?: ColorSource;
   /** The ticker that drives scrolling and momentum: the stage's own (`ctx.app.ticker`), so a paused stage stops it. Default: the shared ticker. */
   ticker?: Ticker;
-  /** True while the stage takes no input (paused, hidden, context lost): wheel and drags are ignored. Pass `() => ctx.input.blocked`. */
-  isBlocked?: () => boolean;
+  /**
+   * The stage's input state (`ctx.input`). While it is blocked (paused, hidden tab, lost context) the wheel and new drags are
+   * ignored, and a drag in progress ends the moment it blocks: the release may never reach the page, and a strip left
+   * "held" would scroll with the pointer on return.
+   */
+  input?: StageInput;
 } & Omit<ListOptions, 'children'>;
 
 type ProximityEventData = {
@@ -84,6 +89,7 @@ export class ScrollBox extends Container {
 
   protected _trackpad!: Trackpad;
   protected isDragging = 0;
+  private unsubscribeInput: (() => void) | undefined;
   protected interactiveStorage: {
     item: Container;
     eventMode: EventMode;
@@ -429,11 +435,14 @@ export class ScrollBox extends Container {
         disableEasing: this.options.disableEasing,
       });
     }
+    this.unsubscribeInput = this.options.input?.onBlockedChange((blocked) => {
+      if (blocked) this.cancelDrag();
+    });
 
     let dragHappened = false;
 
     this.on('pointerdown', (e: FederatedPointerEvent) => {
-      if (this.options.isBlocked?.()) return;
+      if (this.options.input?.blocked) return;
       // Prevent native touch event from propagating to parent iframe/sheet
       (e.nativeEvent as Event)?.preventDefault?.();
       (e.nativeEvent as Event)?.stopPropagation?.();
@@ -652,7 +661,7 @@ export class ScrollBox extends Container {
   }
 
   protected onMouseScroll(event: WheelEvent): void {
-    if (this.options.isBlocked?.()) return;
+    if (this.options.input?.blocked) return;
     if (!this.isOver && !this.options.globalScroll) return;
 
     this.renderAllItems();
@@ -896,6 +905,8 @@ export class ScrollBox extends Container {
    * A boolean will act as if all options have been set to that value
    */
   override destroy(options?: DestroyOptions | boolean) {
+    this.unsubscribeInput?.();
+    this.unsubscribeInput = undefined;
     this.ticker.remove(this.update, this);
     this.onScroll.disconnectAll();
     this.onProximityChange.disconnectAll();
@@ -916,6 +927,16 @@ export class ScrollBox extends Container {
     this.list.destroy();
 
     super.destroy(options);
+  }
+
+  /** Ends a drag in progress as if the pointer had been released outside (the stage blocked: the real release may never arrive). */
+  public cancelDrag(): void {
+    if (!this.isDragging) return;
+    this.isDragging = 0;
+    this._trackpad.pointerUp(this.dragEndTouchPoint);
+    this.restoreItemsInteractivity();
+    this.pressedChild = null;
+    this.stopRenderHiddenItems();
   }
 
   protected restoreItemsInteractivity() {

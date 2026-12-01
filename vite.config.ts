@@ -57,8 +57,10 @@ function assetVersions(id: string | undefined): Record<string, string> {
 
 // Chunks Pixi imports dynamically while creating a WebGL renderer (WebGPU is not used: preference is webgl).
 const PIXI_RENDERER_CHUNKS = /^(WebGLRenderer|SharedSystems|colorToUniform|browserAll|webworkerAll)$/;
-// The fonts the first screen renders with (GameBoot FONTS); Demi loads on first use.
-const CRITICAL_FONTS = /^(Degular-Black|Degular-Bold|AvenirNextLTPro-Regular|AvenirNextLTPro-Bold)-.*\.woff2$/;
+
+// The fonts the first screen renders with (see src/core/boot/fonts.ts); Demi loads on first use.
+const FIRST_SCREEN_FONTS = ['Degular-Black', 'Degular-Bold', 'AvenirNextLTPro-Regular', 'AvenirNextLTPro-Bold'];
+const fontPath = (file: string) => `common/fonts/${file}.woff2`;
 
 // Owner: Portion 2 (boot).
 /**
@@ -121,14 +123,15 @@ function startupHints(id: string | undefined): Plugin {
             injectTo: 'head',
           }),
         );
-        for (const asset of Object.values(bundle)) {
-          if (asset.type === 'asset' && CRITICAL_FONTS.test(asset.fileName.split('/').pop() ?? '')) {
-            tags.push({
-              tag: 'link',
-              attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `./${asset.fileName}` },
-              injectTo: 'head',
-            });
-          }
+        const versions = assetVersions(id);
+        for (const font of FIRST_SCREEN_FONTS) {
+          const path = fontPath(font);
+          const v = versions[path] ? `?v=${versions[path]}` : '';
+          tags.push({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', crossorigin: '', href: `./assets/${path}${v}` },
+            injectTo: 'head',
+          });
         }
         return { html, tags };
       },

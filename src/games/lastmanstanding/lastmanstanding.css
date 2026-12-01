@@ -1150,3 +1150,58 @@
     font-size: 24px;
   }
 }
+
+/* Micro frames (about 200 x 200, shared tokens in styles.css): the stats are one thin row, the lock bar keeps a
+   one-line hint and both actions, and the fixtures list scrolls inside the stage. */
+@container pbf-frame (max-height: 260px) {
+  .lastmanstanding .pbf-play-head {
+    gap: var(--pbf-micro-gap);
+  }
+  .lms-stats {
+    gap: var(--pbf-micro-gap);
+  }
+  .lms-stats .pbf-card {
+    padding: 2px 4px;
+    min-width: 0;
+  }
+  .lms-stats small {
+    font-size: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lms-stats b {
+    display: block;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lms-gwhead {
+    display: none;
+  }
+  .lms-week,
+  .lms-fixtures {
+    gap: var(--pbf-micro-gap);
+  }
+  .lms-play .lms-pick {
+    min-height: 44px;
+  }
+  .lms-lockbar {
+    gap: var(--pbf-micro-gap);
+    padding: var(--pbf-micro-pad);
+  }
+  .lms-lockbar p {
+    font-size: var(--pbf-micro-text);
+  }
+  .lms-actions {
+    gap: var(--pbf-micro-gap);
+  }
+  .lastmanstanding .lms-lockbar .pbf-btn {
+    font-size: var(--pbf-micro-text);
+    white-space: normal;
+  }
+  .lms-setup .lms-panel {
+    padding: 4px;
+  }
+}

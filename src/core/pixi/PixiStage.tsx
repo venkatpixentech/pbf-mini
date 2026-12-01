@@ -66,7 +66,12 @@ export function PixiStage<P, E>({
   critical,
 }: Props<P, E>) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef<{ app: Application; scene: PixiScene<P, E>; notifyBlocked: () => void } | null>(null);
+  const live = useRef<{
+    app: Application;
+    scene: PixiScene<P, E>;
+    notifyBlocked: () => void;
+    isBlocked: () => boolean;
+  } | null>(null);
   // Bumped to rebuild the Application when a lost context is not restored in time.
   const [generation, setGeneration] = useState(0);
   // Latest values without re-running the mount effect.
@@ -184,7 +189,8 @@ export function PixiStage<P, E>({
         }
 
         const onVisibility = () => {
-          if (document.hidden || latest.current.paused) app.ticker.stop();
+          // the same three reasons input is blocked: a lost context keeps the ticker stopped even when the tab comes back
+          if (isBlocked()) app.ticker.stop();
           else app.ticker.start();
           notifyBlocked();
         };
@@ -214,7 +220,7 @@ export function PixiStage<P, E>({
         }
         if (latest.current.paused) app.ticker.stop();
         lastBlocked = isBlocked();
-        live.current = { app, scene: instance, notifyBlocked };
+        live.current = { app, scene: instance, notifyBlocked, isBlocked };
         // A rebuilt stage (generation > 0) replaces a lost context that never came back: tell the screen it recovered.
         if (generation > 0) latest.current.onRecovered?.();
       } catch (error) {
@@ -244,7 +250,7 @@ export function PixiStage<P, E>({
   useEffect(() => {
     const app = live.current?.app;
     if (!app) return;
-    if (paused) app.ticker.stop();
+    if (paused || live.current?.isBlocked()) app.ticker.stop();
     else app.ticker.start();
     live.current?.notifyBlocked();
   }, [paused]);

@@ -7,14 +7,13 @@ keep them small.
 
 | Location | What | How it is served |
 |---|---|---|
-| `src/core/assets/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Imported from `src/styles.css`; Vite hashes the files (immutable caching, correct URL at any path) |
-| `src/core/assets/desktopBg.png` | Desktop background around the phone column | Same; requested only on screens wider than 768 px, after `pbf:playable` |
+| `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Referenced from `src/styles.css` by absolute `/assets/...` URL (Vite rewrites it for the base path); the four first-screen weights are preloaded by the startup-hints plugin |
+| `public/assets/common/images/desktopBg.png` | Desktop background around the phone column | Same; requested only on screens wider than 768 px, after `pbf:playable` |
 | `public/assets/common/` | Shared art: `icon/` (stat icons), `images/countryIcons/` (flags) | Copied into every build; addressed with `assetUrl()` |
 | `public/assets/<id>/` | One game's own art (today: `higherlower/images/badges.{json,png}`) | Copied only into that game's build |
 
-**Rule for a new file (two pipelines, by design):** a file referenced from CSS (fonts, backgrounds) goes in
-`src/core/assets`; a file loaded by URL at runtime (React images, Pixi textures) goes in `public/assets/common`
-or `public/assets/<id>`. Both are cache-safe: Vite hashes the first kind, `assetUrl()` adds `?v=` to the second.
+**Rule for a new file:** every asset goes in `public/assets/common` (shared) or `public/assets/<id>` (one game). CSS references
+use an absolute `/assets/...` URL; runtime loads use `assetUrl()`, which adds `?v=` so a changed file is never served stale.
 
 `accacrash` and `lastmanstanding` have empty asset folders (kept with `.gitkeep`; `npm run new-game` creates
 one per game). Original art comes from the PBF reference project, copied read-only; the PBF project is never

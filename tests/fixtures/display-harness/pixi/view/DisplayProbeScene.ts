@@ -76,7 +76,7 @@ export class DisplayProbeScene implements PixiScene<ProbeProps, ProbeEvent> {
         elementsMargin: 10,
         padding: 10,
         ticker: ctx.app.ticker,
-        isBlocked: () => ctx.input.blocked,
+        input: ctx.input,
       });
       strip.label = 'strip';
       strip.x = 60;
