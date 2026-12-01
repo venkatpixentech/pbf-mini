@@ -60,7 +60,7 @@ pbf-game-framework/
       ui/                    AppShell, GameLayout, GameHeader, StakeChips
     pixi/                    opt-in canvas layer for Pixi games (may import core/, never the reverse):
                              startup (pixiStartup: lazy preload, warm-up, first-frame wait), PixiStage, scene contract,
-                             CanvasFrame, viewConfig (+ check), buildView, theme, usePixiEffect, stageAssets, preload,
+                             CanvasFrame, viewConfig (+ check), buildView, theme, stageAssets, preload,
                              warmup, AnimationServiceProxy, GameConfigProxy, layout, interaction, AssetLoader,
                              DeviceConfigProxy, FPSMeterView, hooks/useStageStatus, wrapper/ (display, Spine, particles, scroll)
     games/<id>/
@@ -72,7 +72,7 @@ pbf-game-framework/
       api/                   types.ts (contract), mockServer.ts + mockData.ts (MOCK), mockServer.check.ts
       pixi/                  Pixi games: view/ (<Name>Scene.ts, effects) + config/ (<name>.config.ts, config.check.ts)
       screens/               multi-screen games: one file per screen group
-  docs/                      this documentation; docs/archive holds history and evidence
+  docs/                      this documentation
 ```
 
 ## Module rules

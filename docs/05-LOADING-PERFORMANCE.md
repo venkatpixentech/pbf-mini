@@ -1,8 +1,7 @@
 # 05. Loading and performance
 
 How a game goes from "URL opened" to "player can act", which files do it, the measured results and the
-rules every game follows. Raw measurements, dependency maps per game and every test run are kept in
-[archive/loading-audit/](archive/loading-audit/).
+rules every game follows.
 
 ## The one metric
 
@@ -20,6 +19,7 @@ HTML (inline loader painted, no script needed)
  └─ preload: screen CSS                               ┘
 GameBoot (pbf:bootstrap)
  ├─ session init (15 s timeout) ───────────────────────┐ pbf:session
+ ├─ translations: the selected language (never fatal) ─┤ pbf:translations
  ├─ fonts ready (3 s cap, never fatal) ────────────────┤ pbf:fonts
  ├─ loadScreen() ──────────────────────────────────────┤ pbf:code
  ├─ Pixi games: critical assets (runQueue) ────────────┤ pbf:critical-assets
@@ -66,8 +66,7 @@ Item-weighted and real: 1 unit per font, per critical asset and for the session,
 | Pixi renderer cannot start | stage reports failure, overlay removed | the game's own stage-error fallback |
 | Critical stage never reports (game bug) | overlay removed after 10 s, console warning | the game |
 
-All of these were exercised in a browser with fault injection (results in
-[archive/loading-audit/LOADING_TEST_RESULTS.md](archive/loading-audit/LOADING_TEST_RESULTS.md)).
+All of these were exercised in a browser with fault injection; `tests/e2e/failures.spec.ts` keeps them covered.
 
 ## Measured results
 

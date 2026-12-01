@@ -270,8 +270,6 @@ slots and reels, and bingo / number draw (Keno, bingo). Rule: a renderer-indepen
 more games need it; the opt-in Pixi toolkit under `pixi` (and later `core/audio`, `core/host`) is the approved exception: it is built ahead of need from the old framework's capability list, never loaded by the boot or by DOM games. Planned shared systems, none built yet (backend integration stays per game, see the backend rule above): a bet panel,
 flow hooks per family (instant bet, step session, draw), a wide desktop layout, a fairness modal, autoplay
 (jurisdiction-gated: UK rules ban autoplay, turbo and spins under 2.5 s for online slots), sound and settings.
-The full plan, with the proposed contracts and build order, is in
-[archive/plans-and-audits/20-casino-bingo-framework-plan.md](archive/plans-and-audits/20-casino-bingo-framework-plan.md).
 
 ## Decisions needed
 

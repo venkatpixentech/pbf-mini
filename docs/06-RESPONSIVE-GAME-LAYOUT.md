@@ -85,8 +85,7 @@ sizes changed.
 
 Measured in Chromium (Playwright) with mobile emulation at device scale 2 (desktop at 1); "controls
 bottom" = lowest edge of the essential controls (bet/market/start buttons, stake chips, canvas, balance)
-as a share of the screen height. Before = previous build, after = this build. Screenshots:
-[archive/compact-layout-screenshots/before/](archive/compact-layout-screenshots/before/) and [archive/compact-layout-screenshots/after/](archive/compact-layout-screenshots/after/) (`<game>-<size>.jpg`; a representative subset: 390x844, 320x568, landscape 844x390 and the 360x420 embed per game).
+as a share of the screen height. Before = previous build, after = this build.
 
 | Size | HL before | HL after | Acca before | Acca after | LMS before | LMS after |
 |---|---:|---:|---:|---:|---:|---:|
@@ -112,7 +111,7 @@ Also checked (after):
 - Resize without re-init: Higher or Lower and Acca Crash resized 844x390, 320x568, 430x932, 390x844 in one
   page: always one canvas, the same element, drawing buffer following the new size.
 - Operator element embed: with `--pbf-host-height: 420px` on a 390x844 page, all three games keep their
-  controls inside the 420 px box (`archive/compact-layout-screenshots/after/accacrash-hostbox-390x420.jpg`).
+  controls inside the 420 px box.
 - Typecheck, lint, all self-checks and the production build pass.
 
 Not tested: real iOS Safari or Android devices (Chromium emulation only), right-to-left, browser zoom

@@ -45,7 +45,8 @@ Status: `done` built and checked, `partial` some parts built, `open` not started
 | `AssetLoader.ts` (spine branch), ad hoc `Assets.add` in `gameApp.ts` | `pixi/wrapper/SpineAssets.ts` (registry), `SpineAssetBackend.ts` (Pixi side), `SpineRuntime.ts` (lazy loader) | done | legacy alias names `<id>Data` and `<id>Atlas`; the legacy loader has no equivalent of stage-owned, ref-counted release, so these are new files | 2 | `SpineAssets.check.ts`; harness: sharing, release, remount, shared atlas, unmount during load |
 | `UIUtilService.ts` Spine element (`type: 'Spine'`) | `buildView` `spine` element: an empty labelled container the scene fills with `PixSpine.create` | done | none | 3 | `viewConfig.check.ts` |
 | `AssetLoader.ts` (rest), `AssetsBaseService.ts` | `pixi/AssetLoader.ts` adapted from the legacy file (+ `AssetLoaderStep.ts`, `AssetRegistry.ts`); `assetUrl` already versions paths | done | kinds image, atlas, sequence, font, bmpfont; `{res}` variants; bundles; leases with retry. Excluded: gif (needs `@pixi/gif`, no game uses it), background warm-up (acquire early), WrapperProxy progress calls | 3 | `AssetLoader.check.ts`; `tests/e2e/display.spec.ts` |
-| `PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `PixContainer`, `StandardView` | `pixi/wrapper/<same names>` adapted from the legacy files; `StandardView` excluded (BaseView family) | done | `PixContainer` is a plain Container with `configData` | 3 | typecheck, lint; used by `UIUtilService` in the display harness |
+| `PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `StandardView` | `pixi/wrapper/<same names>` adapted from the legacy files; `StandardView` excluded (BaseView family) | done | none | 3 | typecheck, lint; display harness |
+| `PixContainer.ts` | none: a plain Pixi `Container` | excluded | it only added a `configData` field and nothing used it (removed in the cleanup after the config migration); `buildElements` makes containers for `group` elements | n/a | n/a |
 | `PixAnimatedSprite.ts` | `pixi/wrapper/PixAnimatedSprite.ts` adapted | done | speed from the sprite config `animationSpeed` (no global bag) | 3 | display harness: forward with repeat, reverse |
 | `UIUtilService.ts` element factory, text, shapes | `pixi/UIUtilService.ts` adapted (texture, text fit, frames, shapes) and `buildView.ts` extended (`bitmapText`, `animatedSprite`, `spine`, shapes arc, polygon, gradientRect, `maxWidth`, `maxLines`, `wordWrapWidth`) | done | `getElement` and the old element types are replaced by `buildElements` | 3 | `viewConfig.check.ts`; display harness text fit |
 | `UIUtilService.ts` layout (`alignHorizontal`, `scaleElement`, ...) | `pixi/layout.ts` (new: the legacy engine is portrait-only and rewrote its config) | done | `fitScale`, `stageFit`, `placeInBox`, `applyPlacement` | 3 | `layout.check.ts`; 10 viewports plus rotation in the display harness |
@@ -69,6 +70,10 @@ Status: `done` built and checked, `partial` some parts built, `open` not started
 | `SoundServiceProxyPixi.ts`, legacy `PixParticleComp` library | none | excluded | `@pixi/sound` and `@pixi/particle-emitter` only work with Pixi 7; Howler is replaced by Web Audio (no dependency) | n/a | documented |
 
 ## Phase 8 results (2026-11-26, uncommitted)
+
+> Historical record. The `cardpick` game, its art and `tests/e2e/cardpick.spec.ts` were later removed from the
+> framework, and `mockRandom` with them (no other game or test used it). The scaffold workflow and `verify-scaffold`
+> described here are current; `--sound` is now proven by the scaffold variants and the audio harness.
 
 The workflow proof: `npm run new-game` gained `--scene` and `--sound` (docs/03), `npm run verify-scaffold` proves all four variants on a clean copy, and a permanent
 fourth game, `cardpick`, was made with `new-game cardpick "Card Pick" --scene --sound` and then filled in. New files, each for a new responsibility:

@@ -49,11 +49,9 @@ Builds go to `../pbf-game-builds/<id>` (outside the project); each is a static s
 | [05-LOADING-PERFORMANCE.md](05-LOADING-PERFORMANCE.md) | Startup lifecycle, measured results, loading rules |
 | [06-RESPONSIVE-GAME-LAYOUT.md](06-RESPONSIVE-GAME-LAYOUT.md) | App frame, `GameLayout`, per-game layouts, test results |
 | [07-ASSET-MANAGEMENT.md](07-ASSET-MANAGEMENT.md) | Asset locations, `assetUrl`, versions, caching, size rules |
+| [08-TRANSLATIONS.md](08-TRANSLATIONS.md) | Translation files in `public/assets/*/locale/`, languages per game, fallback, checks |
 | [09-BACKEND-INTEGRATION.md](09-BACKEND-INTEGRATION.md) | Game contracts, example responses, PBF platform facts, security, open questions |
 | [10-TESTING-STANDARDS.md](10-TESTING-STANDARDS.md) | Required checks, self-checks, browser, layout and loading verification |
-| [archive/](archive/README.md) | Raw measurements, screenshots and the original audits (historical) |
-
-There is no translations doc yet: nothing is implemented (see doc 02).
 
 ## Main risks
 

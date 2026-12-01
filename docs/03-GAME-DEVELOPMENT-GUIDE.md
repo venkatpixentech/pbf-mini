@@ -1,6 +1,6 @@
 # 03. Game development guide
 
-How to add a game to this framework, and what must be true before it is done. Architecture background: [01-ARCHITECTURE.md](01-ARCHITECTURE.md). Reference games: `higherlower` (single screen, one Pixi scene), `accacrash` (single screen, curve scene), `lastmanstanding` (multi-view React game, no Pixi scene, server-owned fixture list and prize ladder), `cardpick` (made with `new-game --scene --sound`: a tappable Pixi scene, a keyboard twin for every canvas action, sound).
+How to add a game to this framework, and what must be true before it is done. Architecture background: [01-ARCHITECTURE.md](01-ARCHITECTURE.md). Reference games: `higherlower` (single screen, one Pixi scene), `accacrash` (single screen, curve scene), `lastmanstanding` (multi-view React game, no Pixi scene, server-owned fixture list and prize ladder).
 
 ## Rules
 
@@ -21,7 +21,7 @@ npm run check
 
 `new-game` creates the whole folder below with a working placeholder game (mock backend, self-check, screen, styles), registers the self-check in `package.json` and formats the files. The placeholder passes every check and builds as is, so you start green and replace the placeholder `play()` rules and screen with the real game. It refuses an id that already exists or is not lowercase letters and digits only.
 
-Two optional flags add the parts a game may need (pass them after `--` with npm: `npm run new-game cardpick "Card Pick" -- --scene --sound`):
+Two optional flags add the parts a game may need (pass them after `--` with npm: `npm run new-game penaltyshootout "Penalty Shootout" -- --scene --sound`):
 
 | Flag | Adds | Result |
 |---|---|---|
@@ -165,7 +165,7 @@ If a dev server shows a blank page after you restructure files, restart it (Vite
 | `higherlower` | Timed shared rounds (`useRoundEngine`: betting 8 s, locked, reveal on the scene's `REVEAL_DONE`, result 1.6 s), one critical Pixi scene with a staged reveal, a confetti effect, intro and tutorial overlays, streak cash-out. Mock maths: "at least" markets, price floor(0.96/P, 2 dp), markets close below P 0.08 or above 0.92, streak bonus 5/10/15% at 3/4/5+ wins. |
 | `accacrash` | Live crash rounds with server polling (betting 5 s, polling every 100 ms, ended 3 s), two bet panels with auto cash-out, a curve scene drawn from config, DOM cards and a simulated crowd. Mock maths: P(M >= x) = 0.96/x, multiplier e^(0.06 t), boosts 0.10/0.25/0.50 that never move the crash point. The server decides the paid multiplier (a button showing 1.26x paid 1.27x in a play test). |
 | `lastmanstanding` | A multi-screen React game with no Pixi (`renderer: 'dom'`): setup, play, match playback, banked; server-owned fixtures and a 20-round prize ladder. |
-| `cardpick` | Scaffolded with `--scene --sound`, then filled in. Three face-down cards as config elements, each a tap target (`UIUtil.bindInteractions`); every canvas pick has a keyboard-accessible React button that calls the same `pick`; the server (mock: one winner in three, RTP 0.96) decides and the scene only turns the cards over; sounds through `useSound` with a React mute control; PBF badge art (the 28 KB atlas Higher or Lower uses). `?mockSeed=N` repeats the mock draw for browser tests. |
 
 Known omissions against the original prototypes: Higher or Lower has no 1-versus-2 mode switch, leaderboards
-or sound. `cardpick` is the only game with sound.
+or sound. No current game has sound (each declares an empty `SoundLoadConfig`); `npm run new-game ... -- --sound`
+scaffolds one that does, and the audio harness (`tests/e2e/audio.spec.ts`) covers the sound code.

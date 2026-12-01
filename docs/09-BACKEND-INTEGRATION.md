@@ -486,8 +486,7 @@ Pick one winning team per game week, each team once. A win moves up a 20-rung pr
 
 Facts about the real PBF platform, taken from the audit of the existing Ultimate Soccer integration (the
 original game in the separate PBF repository). They describe what a real client must handle; none of it
-is implemented in this framework yet. Full detail: [archive/plans-and-audits/](archive/plans-and-audits/)
-(the original audit, backend and round lifecycle, risks and security).
+is implemented in this framework yet.
 
 **Transports.** GraphQL over HTTP with `Authorization: Bearer <beToken>`; Socket.io with
 `auth: { token: beToken }`, 5 reconnects (max 10 s), PING every 5 s, PONG timeout 3 s; a network popup

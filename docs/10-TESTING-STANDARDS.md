@@ -65,10 +65,7 @@ conditions:
 - Read the `pbf:*` performance marks and Resource Timing; record a playable time per run, at least two runs
   per configuration, and state the variance.
 - Failure paths with fault injection: asset 500, asset that never answers, fonts 500, screen chunk 500,
-  renderer chunk 500, `?mockInitError=MAINTENANCE`.
-
-The full method and every recorded run are in
-[archive/loading-audit/LOADING_TEST_RESULTS.md](archive/loading-audit/LOADING_TEST_RESULTS.md).
+  renderer chunk 500, `?mockInitError=MAINTENANCE` (kept covered by `tests/e2e/failures.spec.ts`).
 
 ## Criteria not yet automated (from the original validation plan)
 
@@ -84,7 +81,7 @@ The full method and every recorded run are in
 
 ## Gaps
 
-- Browser tests: `npm run build` (the games), then `npm run test:e2e`, which first runs `npm run build:harness` (the fixtures under `tests/fixtures`, none of them a game: Spine, display, a development build of the display page, audio and host pages). The specs: games, layout, resize, translations, failures, spine, display, interaction, scroll, audio, host and cardpick. `npm run bundle-report` shows what each game loads (Pixi, Spine and audio stay out of the boot). `npm run verify-scaffold` proves the new-game workflow on a clean copy (docs/03). No unit or component test runner (Vitest, Testing Library) is installed; adding
+- Browser tests: `npm run build` (the games), then `npm run test:e2e`, which first runs `npm run build:harness` (the fixtures under `tests/fixtures`, none of them a game: Spine, display, a development build of the display page, audio, host and translation pages). The specs: games, desktop, layout, launch, micro, micro-actions, resize, lms-flow, translations, translations-languages, failures, spine, display, interaction, scroll, audio and host. `npm run bundle-report` shows what each game loads (Pixi, Spine and audio stay out of the boot). `npm run verify-scaffold` proves the new-game workflow on a clean copy (docs/03). No unit or component test runner (Vitest, Testing Library) is installed; adding
   them is an open decision.
 - The browser, layout and loading measurements above were run with scripts outside this repository; they
   are not reproducible from `npm` scripts yet.

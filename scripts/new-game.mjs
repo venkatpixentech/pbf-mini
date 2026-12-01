@@ -469,10 +469,8 @@ for (const [name, content] of Object.entries(files)) {
   writeFileSync(path, fill(withPieces(content)));
 }
 
-// the game's own art folder (shared art stays in public/assets/common)
-mkdirSync(`public/assets/${id}`, { recursive: true });
-writeFileSync(`public/assets/${id}/.gitkeep`, '');
-// the game's English text (flat camelCase keys, no prefix); other languages go next to it as <lang>.json
+// the game's own asset folder (shared art stays in public/assets/common), starting with its English text (flat camelCase
+// keys, no prefix); other languages go next to it as <lang>.json
 mkdirSync(`public/assets/${id}/locale`, { recursive: true });
 const english = {
   play: 'Play',
