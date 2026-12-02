@@ -2,14 +2,14 @@
 // The `tap` kind reports interaction events to the page, which passes them to React like a game screen would.
 import { type Application, Container, Graphics, type Rectangle } from 'pixi.js';
 
-import { buildElements } from 'pixi/buildView';
-import type { SceneInteraction } from 'pixi/InteractionStep';
-import { applyPlacement, stageFit } from 'pixi/layout';
-import type { PixiScene, SceneContext } from 'pixi/scene';
-import { showFpsMeter } from 'pixi/FPSMeterView';
-import { type InteractionBinding, UIUtil } from 'pixi/UIUtilService';
-import { PixDynamicSprite, type DynamicSpriteOptions } from 'pixi/wrapper/PixDynamicSprite';
-import { ScrollBox } from 'pixi/wrapper/ScrollBox';
+import { buildElements } from 'pixi/stage/buildView';
+import type { SceneInteraction } from 'pixi/display/InteractionStep';
+import { applyPlacement, stageFit } from 'pixi/display/layout';
+import type { PixiScene, SceneContext } from 'pixi/stage/scene';
+import { showFpsMeter } from 'pixi/display/FPSMeterView';
+import { type InteractionBinding, UIUtil } from 'pixi/display/UIUtilService';
+import { PixDynamicSprite, type DynamicSpriteOptions } from 'pixi/display/PixDynamicSprite';
+import { ScrollBox } from 'pixi/display/ScrollBox';
 
 import { elements, game, type Kind, tapElements } from '../config/game.config';
 

@@ -1,4 +1,4 @@
-/* PBF theme: tokens from the Playbook Fusion design system; fonts are registered by core/boot/fonts.ts. */
+/* PBF theme: tokens from the Playbook Fusion design system; fonts are registered by core/app/fonts.ts. */
 :root {
   color-scheme: dark;
   /* palette */
@@ -174,7 +174,7 @@ button:disabled {
   color: var(--text-muted);
 }
 
-/* stake chips (core/ui/StakeChips) */
+/* stake chips (core/views/components/StakeChips) */
 .stake-chips {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
@@ -309,7 +309,7 @@ body {
   }
 }
 
-/* ---------- game layout (core/ui/GameLayout) ----------
+/* ---------- game layout (core/views/GameLayout) ----------
    Playable unit (header, stage, controls) sized from the frame height; info fills the rest and scrolls on its own. */
 .pbf-layout {
   --pbf-play-min: 360px;
@@ -596,7 +596,7 @@ body {
   }
 }
 
-/* ---------- boot: preloader and blocking errors (core/boot/GameBoot) ---------- */
+/* ---------- boot: preloader and blocking errors (core/app/GameBoot) ---------- */
 .boot {
   min-height: 100%;
   display: grid;

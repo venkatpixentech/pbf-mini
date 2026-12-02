@@ -23,8 +23,5 @@
   "include": [
     "src",
     "tests/fixtures"
-  ],
-  "exclude": [
-    "src/**/*.check.ts"
   ]
 }

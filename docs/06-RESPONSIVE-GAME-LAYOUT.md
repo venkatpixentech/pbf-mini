@@ -7,7 +7,7 @@ layout, how each game uses it, the test results and what is left.
 
 ## App frame
 
-`src/core/ui/AppShell.tsx` + `styles.css` (`.app-shell`, `.app-frame`):
+`src/core/views/AppShell.tsx` + `styles.css` (`.app-shell`, `.app-frame`):
 
 | Window | Frame |
 |---|---|
@@ -36,7 +36,7 @@ wide block of their CSS:
 
 | Game | Wide layout |
 |---|---|
-| Higher or Lower | cards grow with the stage (`cardReveal.config.ts` `layout.maxScale`, card text redrawn at that scale), captions over each card; stake, markets and cash-out together in the side column; intro and tutorial in a 440 px column |
+| Higher or Lower | cards grow with the stage (`CardRevealConfig.ts` `layout.maxScale`, card text redrawn at that scale), captions over each card; stake, markets and cash-out together in the side column; intro and tutorial in a 440 px column |
 | Acca Crash | side column `clamp(440px, 36cqw, 540px)` so both bet panels sit side by side with quick stakes (below about 1100 px wide the stepper replaces the chips); crash history in the header row; curve and scorer cards on the left; intro in a 480 px column |
 | Last Man Standing | fixtures in two columns of match cards; pick summary with Cash out and Play game week in the side column; the match pitch takes the stage height |
 
@@ -60,11 +60,11 @@ stake chips sized differently per game, and each canvas height was set independe
 
 | Part | File | What it does |
 |---|---|---|
-| `GameLayout` | `src/core/ui/GameLayout.tsx` | Slots: `header`, `stage`, `controls`, `info`, `overlays`. The first three form the playable unit. |
+| `GameLayout` | `src/core/views/GameLayout.tsx` | Slots: `header`, `stage`, `controls`, `info`, `overlays`. The first three form the playable unit. |
 | Layout CSS | `src/styles.css` "game layout" | Playable unit height `min(100% of frame, max(--pbf-play-min, --pbf-play-share % of frame))`; info fills the rest and scrolls on its own (`--pbf-info-min`, default 96 px); landscape switches to stage left, header + controls + info right. Compact header and one-row stake chips inside the playable unit. |
 | Frame as size container | `.app-frame` (`container: pbf-frame / size`) | Everything sizes from the frame, not the window: works standalone, in an operator iframe, and in an operator element (set `--pbf-host-height`). Full width on landscape phones; rotate overlay removed. |
-| `CanvasFrame fill` | `src/pixi/CanvasFrame.tsx` | Canvas fills the stage slot instead of a share of the window. |
-| `PixiStage` resize | `src/pixi/PixiStage.tsx` | `ResizeObserver` on the host box calls `app.queueResize()`: same Application, no re-init, when the slot changes size without a window resize. |
+| `CanvasFrame fill` | `src/pixi/stage/CanvasFrame.tsx` | Canvas fills the stage slot instead of a share of the window. |
+| `PixiStage` resize | `src/pixi/stage/PixiStage.tsx` | `ResizeObserver` on the host box calls `app.queueResize()`: same Application, no re-init, when the slot changes size without a window resize. |
 
 Rules for games:
 - Put only what is needed to play in `header`, `stage` and `controls`; everything else in `info`.

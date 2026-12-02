@@ -1,6 +1,6 @@
 // Last Man Standing: the views the screen shows and the moves between them. The screen refuses any other move.
 // The mock API still decides every result, prize and balance; these states only follow its answers.
-import { defineStates } from '../../../core/config/gameConfig.ts';
+import { defineStates } from '../../../core/config/GameConfig.ts';
 
 export const statesConfig = defineStates({
   initial: 'setup',

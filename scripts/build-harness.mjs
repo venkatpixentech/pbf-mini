@@ -11,7 +11,7 @@ import { thirdPartyNotices } from '../vite-plugins/thirdPartyNotices.mjs';
 
 const src = resolve('src');
 
-/** Content hashes of a harness's assets, as a game build has them (core/boot/assetUrl adds ?v=). */
+/** Content hashes of a harness's assets, as a game build has them (core/app/assetUrl adds ?v=). */
 function assetVersions(folder) {
   const root = resolve(`tests/fixtures/${folder}/public/assets`);
   const out = {};

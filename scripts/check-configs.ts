@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { type AssetDecl, validateGameConfigs } from '../src/core/config/gameConfig.ts';
+import { type AssetDecl, validateGameConfigs } from '../src/core/config/GameConfig.ts';
 import { dictionaryProblems } from '../src/core/translations/dictionary.ts';
 
 export const CONFIG_FILES = {

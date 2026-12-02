@@ -2,8 +2,8 @@ import game from '@game';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { GameBoot } from 'core/boot/GameBoot';
-import { installFonts } from 'core/boot/fonts';
+import { GameBoot } from 'core/app/GameBoot';
+import { installFonts } from 'core/app/fonts';
 
 installFonts(game.fonts); // the fonts the game declares in its config/GameConfig.ts
 

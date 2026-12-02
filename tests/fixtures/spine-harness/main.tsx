@@ -4,8 +4,8 @@ import { Assets, Container, type TextureSource, Ticker } from 'pixi.js';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { PixiStage, type StageError } from 'pixi/PixiStage';
-import { spineAssets as registry } from 'pixi/wrapper/SpineAssetBackend';
+import { PixiStage, type StageError } from 'pixi/stage/PixiStage';
+import { spineAssets as registry } from 'pixi/display/SpineAssetBackend';
 
 import { assetsOf, STAGE_SIZE, type ViewName } from './pixi/config/spineProbe.config';
 import { type ProbeController, type ProbeEvent, type ProbeProps, SpineProbeScene } from './pixi/view/SpineProbeScene';

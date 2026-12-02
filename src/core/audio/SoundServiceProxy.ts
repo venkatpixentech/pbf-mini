@@ -1,7 +1,7 @@
 // Adapted from the legacy corelib/sound/SoundServiceProxy.ts, on Web Audio instead of Howler.
 // Loaded lazily with import(); one service per mounted screen, and a failed load stays silent instead of throwing into the game.
-import { assetUrl } from 'core/boot/assetUrl';
-import { runQueue } from 'core/boot/loadQueue';
+import { assetUrl } from 'core/app/assetUrl';
+import { runQueue } from 'core/app/loadQueue';
 import { getLanguage } from 'core/translations';
 import { warnOnce } from 'core/utils/LoggerService';
 

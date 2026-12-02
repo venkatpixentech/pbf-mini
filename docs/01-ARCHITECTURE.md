@@ -11,7 +11,7 @@ socket client.
 
 ## Build model: one game per build
 
-- `GAME_ID` picks the game. `vite.config.ts` resolves the alias `@game` to `src/games/<id>/index.ts`;
+- `GAME_ID` picks the game. `vite.config.ts` resolves the alias `@game` to `src/games/<id>/index.ts` (which re-exports `app/GameApp.ts`);
   `src/main.tsx` renders `<GameBoot game={game} />` inside React StrictMode. There is no game switcher.
 - `npm run dev -- <id>` (`scripts/dev.mjs`) serves one game on port 3100 (next free port if taken).
 - `npm run build [-- <id> ...]` (`scripts/build.mjs`) builds each game standalone into
@@ -24,7 +24,7 @@ socket client.
 
 ```
 index.html (inline loader, startup hints)
-  -> main.tsx -> GameBoot (core/boot)
+  -> main.tsx -> GameBoot (core/app)
        launch params -> game.createApi(launch)
        in parallel: api.init(), fonts, game.loadScreen(), [Pixi games: preload assets, warm WebGL]
        -> AppShell (frame) -> game Screen on GameLayout (header, stage, controls, info)
@@ -50,34 +50,38 @@ pbf-game-framework/
     main.tsx                 entry: <GameBoot game={@game} />
     game.d.ts                type of the @game module
     styles.css               PBF tokens, pbf-* components, app frame, game layout, boot screens
-    core/
-      assets/                shared fonts (WOFF2)
-      boot/                  GameBoot, launchParams, startup marks, loadQueue (+ check), assetUrl
-      game/defineGame.ts     the game contract, PreloadAsset, RendererStartup (renderer-neutral boot hooks)
-      hooks/                 useRoundEngine (phase sequence; timing comes from server time), useApiMessage (error code to copy)
-      audio/, host/, translations/, round/, utils/ (LoggerService)
-      services/              RoundEngine, ApiError, money, mockTransport (MOCK), services.check
-      ui/                    AppShell, GameLayout, GameHeader, StakeChips
-    pixi/                    opt-in canvas layer for Pixi games (may import core/, never the reverse):
-                             startup (pixiStartup: lazy preload, warm-up, first-frame wait), PixiStage, scene contract,
-                             CanvasFrame, viewConfig (+ check), buildView, theme, stageAssets, preload,
-                             warmup, AnimationServiceProxy, GameConfigProxy, layout, interaction, AssetLoader,
-                             DeviceConfigProxy, FPSMeterView, hooks/useStageStatus, wrapper/ (display, Spine, particles, scroll)
+    core/                    React only: never imports Pixi
+      app/                   GameBoot, defineGame (the game contract, PreloadAsset, RendererStartup), launchParams, startup marks, loadQueue (+ check), assetUrl, fonts
+      config/                GameConfig (shared config types and helpers, + check)
+      views/                 AppShell, GameLayout, GameHeader, layoutScroll; components/StakeChips
+      models/                RoundEngine, roundTracker, actionGuard, serverClock, mockClock (+ round.check): renderer-independent round state
+      hooks/                 useRoundEngine (phase sequence), useApiMessage (error code to copy), useServerClock
+      services/              apiError, money, mockTransport (MOCK), services.check
+      audio/, host/, translations/   one folder per capability
+      utils/                 LoggerService
+    pixi/                    React + Pixi layer for Pixi games (may import core/, never the reverse):
+      stage/                 startup (pixiStartup: lazy preload, warm-up, first-frame wait), PixiStage, CanvasFrame, scene contract, buildView, preload, warmup
+      assets/                AssetLoader (+ step, check), AssetRegistry, stageAssets
+      config/                viewConfig, GameConfigProxy, DeviceConfigProxy (+ step), theme (+ checks)
+      display/               Pix* wrappers, List, ScrollBox, Spine, particles, trackpad/, layout, AnimationServiceProxy, InteractionStep, FPSMeterView, UIUtilService
+      hooks/                 useStageStatus
     games/<id>/
-      index.ts               defineGame({...}) from config/ - the only file the core reads
+      index.ts               re-exports app/GameApp.ts - the only file the core reads
+      app/GameApp.ts         defineGame({...}) from config/: game definition and startup wiring
       config/                GameConfig, AssetConfig, SoundLoadConfig, StatesConfig, UIConfig (the game's settings;
                              screens/ for per-screen configs when needed)
-      <Name>Screen.tsx       root screen (React)
-      <id>.css               game styles
+      views/                 <Name>Screen.tsx root screen (React), <id>.css, other screens (<Part>Screen.tsx), components/
+      models/                game data and types shared by api, config, views and scenes (Pixi-free)
       api/                   types.ts (contract), mockServer.ts + mockData.ts (MOCK), mockServer.check.ts
-      pixi/                  Pixi games: view/ (<Name>Scene.ts, effects) + config/ (<name>.config.ts, config.check.ts)
-      screens/               multi-screen games: one file per screen group
+      translations/          typed translation access
+      pixi/                  only in Pixi games: config/ (<Name>Config.ts, PixiGameConfig.ts, <Name>Config.check.ts) and views/ (<Name>Scene.ts, effects)
+  tests/checks/              standalone checks grouped by core, pixi and game
   docs/                      this documentation
 ```
 
 ## Module rules
 
-Ownership: `src/core/` is everything every game shares (boot, game contract, launch parameters, fonts, asset URLs,
+Ownership: `src/core/` is React only and everything every game shares (boot, game contract, launch parameters, fonts, asset URLs,
 load queue, React layout and controls, translations, round and money utilities, mock transport, audio, host
 bridge). `src/pixi/` is the opt-in canvas layer (Pixi application and canvas lifecycle, scene contract, Pixi
 assets, canvas layout, display wrappers, animation, input, Spine, canvas diagnostics). A React-only game (Last Man
@@ -92,7 +96,9 @@ Standing) uses `core/` alone; a React + Pixi game (Higher or Lower, Acca Crash) 
 | The boot imports no renderer: a Pixi game passes `startup: pixiStartup`, whose hooks load Pixi through `import()`; a DOM game passes none | `scripts/check-games.mjs` (rule 4) |
 | A DOM game's build contains no Pixi or Spine chunk | `npm run bundle-report` |
 | The client never decides outcomes, prices or the wallet | review; mocks are marked `MOCK` (doc 09) |
-| A game's `index.ts` stays light: screen only through `loadScreen` | review (doc 05) |
+| A game's `app/GameApp.ts` stays light: screen only through `loadScreen` | `scripts/check-games.mjs` (rule 4) |
+| A game's `models/`, `api/`, `config/` and `app/` never import its own `pixi/` folder (except `pixi/config/*Config` from `app/`) | `scripts/check-games.mjs` |
+| Folder and file names follow the map above (`views/`, `models/`, `pixi/views/`, `<Name>Config.ts`) | `scripts/check-games.mjs` |
 
 ## Decisions
 

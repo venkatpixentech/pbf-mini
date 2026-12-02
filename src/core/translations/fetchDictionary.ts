@@ -1,5 +1,5 @@
 // Browser dictionary fetcher; rejects a missing or broken file so the store falls back to English, not raw keys.
-import { assetUrl } from 'core/boot/assetUrl';
+import { assetUrl } from 'core/app/assetUrl';
 
 import { dictionaryProblems } from './dictionary';
 import type { Dictionary, DictionaryFetcher } from './index';

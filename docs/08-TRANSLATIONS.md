@@ -37,7 +37,7 @@ Shared and game text are looked up by the same name, so a game key never reuses 
 
 ## Declaring languages
 
-A game lists its languages in `config/GameConfig.ts`; `index.ts` passes them to the boot (`translations: gameConfig.translations`):
+A game lists its languages in `config/GameConfig.ts`; `app/GameApp.ts` passes them to the boot (`translations: gameConfig.translations`):
 
 ```ts
 translations: { languages: ['en'], gameText: true }, // gameText: the game has public/assets/<id>/locale/
@@ -65,7 +65,7 @@ the English keys, and list the code in the game's `translations.languages`.
 - React: the game's `translations/index.ts` creates a typed translator from its English file
   (`makeTranslator<typeof en>()`, with `import type en from '.../public/assets/<id>/locale/en.json'`). Keys are checked
   at compile time, shared keys included. Shared-only components use `useCoreT()`.
-- Pixi: a text element with `textKey` (`pixi/viewConfig.ts`) is translated when built and relabelled on a switch.
+- Pixi: a text element with `textKey` (`pixi/config/viewConfig.ts`) is translated when built and relabelled on a switch.
 - The pseudo-language `xx` (bracketed, stretched English) is a development tool for spotting untranslated text and
   overflow; production builds ignore it.
 
@@ -75,7 +75,7 @@ the English keys, and list the code in the game's `translations.languages`.
   and (with `gameText`) the game dictionary exist; every value is non-empty text; keys are camelCase and a game key
   never reuses a shared key; every language other than English has exactly the English keys with the same placeholders
   (`src/core/translations/dictionary.ts`). A failure stops the build before Vite runs (`tests/build-assets.check.mjs`).
-- `src/core/translations/translations.check.ts`: lookup, fallback, failed fetches, the latest switch winning, the dictionary rules, and
+- `tests/checks/core/translations/translations.check.ts`: lookup, fallback, failed fetches, the latest switch winning, the dictionary rules, and
   that every key used in game code exists.
 - `tests/e2e/translations-languages.spec.ts`: versioned dictionary URLs from a game subfolder, and a test-only second language
   (`zz`, only in `tests/fixtures/translations-harness`) through React and Pixi text, live switching, failed and broken files,

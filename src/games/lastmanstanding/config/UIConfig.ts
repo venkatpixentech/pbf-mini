@@ -1,5 +1,5 @@
 // Last Man Standing: what the React screens read.
-import type { UIConfig } from '../../../core/config/gameConfig.ts';
+import type { UIConfig } from '../../../core/config/GameConfig.ts';
 
 export const uiConfig = {
   layout: { playMin: 400 },

@@ -1,0 +1,190 @@
+// Higher or Lower card canvas: card layout, fonts, colours and reveal timings (assets: config/AssetConfig.ts).
+import type { ElementConfig, TextStyleConfig, ViewConfig } from 'pixi/config/viewConfig';
+
+const ink = (
+  size: number,
+  weight: TextStyleConfig['weight'],
+  font: TextStyleConfig['font'],
+  letterSpacing = 0,
+): TextStyleConfig => ({
+  font,
+  size,
+  weight,
+  color: 'ink',
+  letterSpacing,
+});
+
+/** Card size in canvas pixels, centred on its own origin. */
+export const CARD = { width: 150, height: 210, radius: 12 };
+
+/** Face binds: ovr, position, name, club, attack, creativity, defence, tier, nation, face, rim. */
+const statCell = (id: string, icon: string, bind: string, x: number): ElementConfig => ({
+  type: 'group',
+  id,
+  x,
+  y: 0,
+  children: [
+    { type: 'sprite', id: 'icon', alias: icon, x: -10, y: 0, width: 12, height: 12 },
+    { type: 'text', id: 'value', bind, x: 0, y: 0, anchor: { x: 0, y: 0.5 }, style: ink(12, '800', 'body') },
+  ],
+});
+
+/** Card face, front. Ids `ovr position badge name team stats tier` are animated by the reveal. */
+export const FACE: ElementConfig[] = [
+  {
+    type: 'shape',
+    id: 'bg',
+    shape: 'roundRect',
+    x: 0,
+    y: 0,
+    width: CARD.width,
+    height: CARD.height,
+    radius: CARD.radius,
+    fillBind: 'face',
+    stroke: { width: 3, color: 0, colorBind: 'rim' },
+  },
+  {
+    type: 'shape',
+    id: 'divider',
+    shape: 'rect',
+    x: 0,
+    y: 31.5,
+    width: 130,
+    height: 1,
+    fill: 'ink',
+    fillAlpha: 0.25,
+  },
+  { type: 'text', id: 'ovr', bind: 'ovr', x: -63, y: -97, anchor: { x: 0, y: 0 }, style: ink(36, '900', 'display') },
+  {
+    type: 'text',
+    id: 'position',
+    bind: 'position',
+    x: 63,
+    y: -95,
+    anchor: { x: 1, y: 0 },
+    style: ink(14, '900', 'display'),
+  },
+  { type: 'sprite', id: 'badge', alias: '{tier}Badge', x: 0, y: -18, fitWidth: 56 },
+  { type: 'text', id: 'name', bind: 'name', upper: true, x: 0, y: 38, style: ink(14, '900', 'display', 0.4) },
+  {
+    type: 'group',
+    id: 'team',
+    x: 0,
+    y: 60,
+    children: [
+      {
+        type: 'sprite',
+        id: 'flag',
+        alias: 'flag-{nation}',
+        x: -34,
+        y: 0,
+        anchor: { x: 0, y: 0.5 },
+        width: 16,
+        height: 11,
+      },
+      { type: 'text', id: 'club', bind: 'club', x: -14, y: 0, anchor: { x: 0, y: 0.5 }, style: ink(11, '700', 'body') },
+    ],
+  },
+  {
+    type: 'group',
+    id: 'stats',
+    x: 0,
+    y: 80,
+    children: [
+      statCell('attack', 'statAttack', 'attack', -42),
+      statCell('creativity', 'statCreativity', 'creativity', 0),
+      statCell('defence', 'statDefence', 'defence', 42),
+    ],
+  },
+  {
+    type: 'text',
+    id: 'tier',
+    textKey: '{tierKey}', // tierGold, tierSilver, tierBronze (the scene supplies the key)
+    upper: true,
+    x: 0,
+    y: 97,
+    alpha: 0.7,
+    style: ink(10, '800', 'body', 1),
+  },
+];
+
+/** Card back, shown for the next card until it is revealed. */
+export const BACK: ElementConfig[] = [
+  {
+    type: 'shape',
+    id: 'bg',
+    shape: 'roundRect',
+    x: 0,
+    y: 0,
+    width: CARD.width,
+    height: CARD.height,
+    radius: CARD.radius,
+    fill: 'cardHi',
+    stroke: { width: 3, color: 'cardRim' },
+  },
+  {
+    type: 'text',
+    id: 'mark',
+    text: '?',
+    x: 0,
+    y: 0,
+    alpha: 0.8,
+    style: { font: 'display', size: 72, weight: '900', color: 'white' },
+  },
+];
+
+export const VS: ElementConfig[] = [
+  {
+    type: 'shape',
+    id: 'bg',
+    shape: 'circle',
+    x: 0,
+    y: 0,
+    radius: 20,
+    fill: 'ink',
+    stroke: { width: 2, color: 'white', alpha: 0.3 },
+  },
+  {
+    type: 'text',
+    id: 'label',
+    text: 'VS',
+    x: 0,
+    y: 0,
+    style: { font: 'display', size: 14, weight: '900', color: 'white' },
+  },
+];
+
+export const CARD_REVEAL_CONFIG = {
+  /** Canvas portion: a share of the screen height, kept between min and max (px). */
+  canvas: { heightPct: 32, minHeight: 220, maxHeight: 300 },
+  // Assets are declared in config/AssetConfig.ts.
+  /** Card spacing and fit; maxScale above 1 grows cards on large screens (text is drawn at that scale). */
+  layout: { gap: 0.7, fitWidth: 2.6, fitHeight: 1.2, maxScale: 1.8 },
+  /** Reveal sequence, in ms from the start. */
+  timings: {
+    flipMs: 450,
+    badgeFrom: 600,
+    badgeMs: 400,
+    nameFrom: 950,
+    nameMs: 300,
+    nameRise: 10,
+    positionFrom: 1200,
+    positionMs: 200,
+    teamFrom: 1400,
+    teamMs: 250,
+    statsFrom: 1650,
+    statsMs: 250,
+    tierFrom: 1900,
+    tierMs: 200,
+    rollFrom: 2100,
+    rollEnd: 2900,
+    rollEveryMs: 60,
+    rollMin: 70,
+    rollRange: 22,
+    popMs: 300,
+    revealMs: 3200,
+  },
+} satisfies Omit<ViewConfig, 'timings' | 'assets'> & {
+  layout: Record<string, number>;
+  timings: Record<string, number>;
+};

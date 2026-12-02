@@ -22,14 +22,14 @@ aliased `core/...` modules. Each is listed in the `check` script in `package.jso
 
 | File | Checks | Current output |
 |---|---|---|
-| `scripts/check-games.mjs` (`check:games`) | Game folder names are lowercase letters and digits; each game has `index.ts` default-exporting `defineGame(...)`; no game imports another; each game's `*.check.ts` is in the `check` script | `ok (accacrash, higherlower, lastmanstanding)` |
-| `src/core/services/services.check.ts` | Money rounding and comparison, `RoundEngine` phases | `ok` |
-| `src/core/boot/loadQueue.check.ts` | Bounded concurrency, de-duplication, progress, retry, timeout, failure, abort | `ok` |
-| `src/pixi/viewConfig.check.ts` | View config validators | `ok` |
-| `src/games/higherlower/api/mockServer.check.ts` | Stakes, settle, cash out, errors, simulated RTP | single-pick RTP 0.9518 over 20000 rounds |
-| `src/games/accacrash/api/mockServer.check.ts` | Bets, cash out, crash distribution, boosts | P(M>=2) 0.480, simulated RTP 0.9419, 1029/2000 runs boosted |
-| `src/games/lastmanstanding/api/mockServer.check.ts` | Stake, fixtures, picks, cash out, loss, ladder | round-1 return 0.9456 over 6000 games |
-| `src/games/higherlower/pixi/config/config.check.ts`, `src/games/accacrash/pixi/config/config.check.ts` | The game's view configs validate | `ok` |
+| `scripts/check-games.mjs` (`check:games`) | Game folder names are lowercase letters and digits; each game has an `index.ts` re-exporting `app/GameApp.ts`, which default-exports `defineGame(...)`, plus the `views/`, `models/` and `pixi/views/` naming; no game imports another; each game's `*.check.ts` is in the `check` script | `ok (accacrash, higherlower, lastmanstanding)` |
+| `tests/checks/core/services/services.check.ts` | Money rounding and comparison, `RoundEngine` phases | `ok` |
+| `tests/checks/core/app/loadQueue.check.ts` | Bounded concurrency, de-duplication, progress, retry, timeout, failure, abort | `ok` |
+| `tests/checks/pixi/config/viewConfig.check.ts` | View config validators | `ok` |
+| `tests/checks/games/higherlower/api/mockServer.check.ts` | Stakes, settle, cash out, errors, simulated RTP | single-pick RTP 0.9518 over 20000 rounds |
+| `tests/checks/games/accacrash/api/mockServer.check.ts` | Bets, cash out, crash distribution, boosts | P(M>=2) 0.480, simulated RTP 0.9419, 1029/2000 runs boosted |
+| `tests/checks/games/lastmanstanding/api/mockServer.check.ts` | Stake, fixtures, picks, cash out, loss, ladder | round-1 return 0.9456 over 6000 games |
+| `tests/checks/games/higherlower/pixi/config/CardRevealConfig.check.ts`, `tests/checks/games/accacrash/pixi/config/CrashCurveConfig.check.ts` | The game's view configs validate | `ok` |
 
 Mock servers take `latencyMs: 0` and a seeded `random` for these checks. Fixtures are synthetic only (no real
 player names or user data). The simulated RTPs check the mock maths; the real maths belong to the backend.

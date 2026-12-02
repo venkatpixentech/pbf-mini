@@ -1,6 +1,6 @@
 // Acca Crash: the round phases the screen shows, in order (a round engine, so one next phase each).
 // The SERVER owns the round: it opens and closes betting, starts the run and ends it. These phases only follow it.
-import { defineStates } from '../../../core/config/gameConfig.ts';
+import { defineStates } from '../../../core/config/GameConfig.ts';
 
 export const statesConfig = defineStates({
   initial: 'betting',

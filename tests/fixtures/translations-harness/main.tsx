@@ -3,11 +3,11 @@
 // Dictionaries are fixture files under public/assets; never shipped.
 import { createRoot } from 'react-dom/client';
 
-import { GameBoot } from 'core/boot/GameBoot';
-import { defineGame } from 'core/game/defineGame';
+import { GameBoot } from 'core/app/GameBoot';
+import { defineGame } from 'core/app/defineGame';
 import { makeTranslator, useCoreT } from 'core/translations/react';
-import { PixiStage } from 'pixi/PixiStage';
-import { pixiStartup } from 'pixi/startup';
+import { PixiStage } from 'pixi/stage/PixiStage';
+import { pixiStartup } from 'pixi/stage/startup';
 
 import { ProbeScene } from './ProbeScene';
 import type en from './public/assets/translationsprobe/locale/en.json';

@@ -1,7 +1,7 @@
 // MOCK: replace with the real Higher or Lower backend once its contract exists (Q1).
 // Owns every outcome, price and balance like the real server; maths simplified from the prototype.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
-import { createMockServerClock, type MockServerClock } from '../../../core/round/mockClock.ts';
+import { createMockServerClock, type MockServerClock } from '../../../core/models/mockClock.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
 import { roundMoney } from '../../../core/services/money.ts';
 import { MOCK_PLAYERS } from './mockData.ts';
@@ -61,7 +61,7 @@ type Options = {
   currency?: string;
   /** Simulate a session failure at init (tests the boot error screen). */
   initError?: SessionErrorCode | null;
-  /** The mock server's clock. It is offset from the client's on purpose (core/round/mockClock). */
+  /** The mock server's clock. It is offset from the client's on purpose (core/models/mockClock). */
   clock?: MockServerClock;
   bettingMs?: number;
   nextRoundDelayMs?: number;

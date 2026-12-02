@@ -26,7 +26,8 @@ if (/['"`\$]/.test(title)) {
   process.exit(1);
 }
 const dir = `src/games/${id}`;
-if (existsSync(dir)) {
+const checksDir = `tests/checks/games/${id}`;
+if (existsSync(dir) || existsSync(checksDir)) {
   console.error(`${dir} already exists`);
   process.exit(1);
 }
@@ -42,19 +43,19 @@ const fill = (text) => text.replaceAll('__ID__', id).replaceAll('__TITLE__', tit
 
 // Each placeholder below becomes its piece when the flag is on, or nothing.
 const pieces = {
-  __STARTUP_IMPORT__: scene ? "import { pixiStartup } from 'pixi/startup';\n" : '',
+  __STARTUP_IMPORT__: scene ? "import { pixiStartup } from 'pixi/stage/startup';\n" : '',
   __STARTUP__: scene
     ? '  startup: pixiStartup, // loads Pixi only through import()\n'
     : '',
   __RENDERER__: scene ? 'pixi' : 'dom',
   __SOUND_IMPORT__: sound ? "\nimport { useSound, useSoundSettings } from 'core/audio/react';" : '',
   __SCENE_SCREEN_IMPORT__: scene
-    ? "import { CanvasFrame } from 'pixi/CanvasFrame';\nimport { PixiStage } from 'pixi/PixiStage';\n"
+    ? "import { CanvasFrame } from 'pixi/stage/CanvasFrame';\nimport { PixiStage } from 'pixi/stage/PixiStage';\n"
     : '',
   __LOCAL_IMPORTS__:
     (scene
-      ? "import { __ID__Canvas } from './pixi/config/game.config';\nimport { __PASCAL__Scene } from './pixi/view/__PASCAL__Scene';\n"
-      : '') + (sound ? "import { soundLoadConfig } from './config/SoundLoadConfig';\n" : ''),
+      ? "import { CANVAS_CONFIG } from '../pixi/config/__PASCAL__Config';\nimport { __PASCAL__Scene } from '../pixi/views/__PASCAL__Scene';\n"
+      : '') + (sound ? "import { soundLoadConfig } from '../config/SoundLoadConfig';\n" : ''),
   __SOUND_HOOKS__: sound
     ? "  // Audio loads lazily after the screen and unlocks on the first tap or key.\n  const sound = useSound(soundLoadConfig, { storageKey: uiConfig.storage.sound });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
     : '',
@@ -67,7 +68,7 @@ const pieces = {
     : '',
   __SOUND_PLAY__: sound ? "      sound?.manager.handle('PLAY');\n" : '',
   __SCENE_STAGE__: scene
-    ? "          <CanvasFrame config={__ID__Canvas} fill className=\"__ID__-canvas\">\n            <PixiStage critical scene={createScene} props={{ result: last ? (last.won ? 'won' : 'lost') : null }} />\n          </CanvasFrame>\n"
+    ? "          <CanvasFrame config={CANVAS_CONFIG} fill className=\"__ID__-canvas\">\n            <PixiStage critical scene={createScene} props={{ result: last ? (last.won ? 'won' : 'lost') : null }} />\n          </CanvasFrame>\n"
     : '',
   __SOUND_BUTTON__: sound
     ? "          <button className=\"pbf-btn\" aria-pressed={!!settings?.muted} onClick={() => sound?.service.setMuted(!settings?.muted)}>\n            {settings?.muted ? 'Sound off' : 'Sound on'}\n          </button>\n"
@@ -76,14 +77,17 @@ const pieces = {
 const withPieces = (text) => Object.entries(pieces).reduce((t, [key, value]) => t.replaceAll(key, value), text);
 
 const files = {
-  'index.ts': `// Game entry: the only file the core reads. It is in the boot bundle, so keep imports light.
-import { gameFonts, preloadAssets } from 'core/config/gameConfig';
-import { defineGame } from 'core/game/defineGame';
+  'index.ts': `// Game entry: the only file the core reads. The definition lives in app/GameApp.ts.
+export { default } from './app/GameApp';
+`,
+  'app/GameApp.ts': `// Game definition and startup wiring. index.ts re-exports it, so it is in the boot bundle: keep imports light.
+import { gameFonts, preloadAssets } from 'core/config/GameConfig';
+import { defineGame } from 'core/app/defineGame';
 __STARTUP_IMPORT__import { mockInitError } from 'core/services/mockTransport';
 
-import { createMockServer } from './api/mockServer';
-import { assetConfig } from './config/AssetConfig';
-import { gameConfig } from './config/GameConfig';
+import { createMockServer } from '../api/mockServer';
+import { assetConfig } from '../config/AssetConfig';
+import { gameConfig } from '../config/GameConfig';
 
 export default defineGame({
   id: gameConfig.id,
@@ -94,11 +98,11 @@ export default defineGame({
 __STARTUP__  preload: preloadAssets(assetConfig),
   // MOCK: replace with the real backend client (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
-  loadScreen: () => import('./__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
+  loadScreen: () => import('../views/__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
 });
 `,
-  'config/GameConfig.ts': `// __TITLE__: identity and game settings, registered by index.ts.
-import type { GameConfig } from '../../../core/config/gameConfig.ts';
+  'config/GameConfig.ts': `// __TITLE__: identity and game settings, registered by app/GameApp.ts.
+import type { GameConfig } from '../../../core/config/GameConfig.ts';
 
 export const gameConfig = {
   id: '__ID__',
@@ -113,7 +117,7 @@ export const gameConfig = {
 } as const satisfies GameConfig;
 `,
   'config/AssetConfig.ts': `// __TITLE__: every local file the game loads, under public/assets. A missing file fails the build.__ASSET_HINT__
-import type { AssetConfig } from '../../../core/config/gameConfig.ts';
+import type { AssetConfig } from '../../../core/config/GameConfig.ts';
 
 export const assetConfig = {
   // titles and numbers use display, everything else body (CSS and Pixi text follow both)
@@ -130,7 +134,7 @@ export const assetConfig = {
 } satisfies AssetConfig;
 `,
   'config/SoundLoadConfig.ts': `// __TITLE__: sound files and playback mappings (core/audio). An empty list means a silent game.
-import type { SoundLoadConfig } from '../../../core/config/gameConfig.ts';
+import type { SoundLoadConfig } from '../../../core/config/GameConfig.ts';
 
 export const soundLoadConfig = {
   soundPath: '__ID__/sounds/',
@@ -139,7 +143,7 @@ __SOUND_ENTRIES__  ],
 } satisfies SoundLoadConfig;
 `,
   'config/StatesConfig.ts': `// __TITLE__: screen states and allowed moves. The API decides outcomes; states only follow its answers.
-import { defineStates } from '../../../core/config/gameConfig.ts';
+import { defineStates } from '../../../core/config/GameConfig.ts';
 
 export const statesConfig = defineStates({
   initial: 'ready',
@@ -153,7 +157,7 @@ export const statesConfig = defineStates({
 export type __PASCAL__State = keyof typeof statesConfig.states;
 `,
   'config/UIConfig.ts': `// __TITLE__: what the React screen reads.
-import type { UIConfig } from '../../../core/config/gameConfig.ts';
+import type { UIConfig } from '../../../core/config/GameConfig.ts';
 
 export const uiConfig = {
   // the smallest height the game can be played in (docs/06-RESPONSIVE-GAME-LAYOUT.md)
@@ -169,7 +173,7 @@ import type en from '../../../../public/assets/__ID__/locale/en.json';
 
 export const { t, useT } = makeTranslator<typeof en>();
 `,
-  '__ID__.css': `/* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
+  'views/__ID__.css': `/* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 .__ID__-stage {
   height: 100%;
   display: grid;
@@ -188,22 +192,22 @@ export const { t, useT } = makeTranslator<typeof en>();
   color: var(--status-loss);
 }
 `,
-  '__PASCAL__Screen.tsx': `import './__ID__.css';
+  'views/__PASCAL__Screen.tsx': `import './__ID__.css';
 
 import { useState } from 'react';
 __SOUND_IMPORT__
-import { canMove } from 'core/config/gameConfig';
-import type { GameScreenProps } from 'core/game/defineGame';
+import { canMove } from 'core/config/GameConfig';
+import type { GameScreenProps } from 'core/app/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
 __SCENE_SCREEN_IMPORT__import { formatMoney } from 'core/services/money';
-import { GameHeader } from 'core/ui/GameHeader';
-import { GameLayout } from 'core/ui/GameLayout';
-import { StakeChips } from 'core/ui/StakeChips';
+import { GameHeader } from 'core/views/GameHeader';
+import { GameLayout } from 'core/views/GameLayout';
+import { StakeChips } from 'core/views/components/StakeChips';
 
-import type { InitResponse, PlayResponse, __PASCAL__Api } from './api/types';
-import { type __PASCAL__State, statesConfig } from './config/StatesConfig';
-import { uiConfig } from './config/UIConfig';
-import { useT } from './translations';
+import type { InitResponse, PlayResponse, __PASCAL__Api } from '../api/types';
+import { type __PASCAL__State, statesConfig } from '../config/StatesConfig';
+import { uiConfig } from '../config/UIConfig';
+import { useT } from '../translations';
 __LOCAL_IMPORTS__
 const ERROR_TEXT: Record<string, string> = {
   INSUFFICIENT_BALANCE: 'Not enough balance for that stake.',
@@ -333,7 +337,7 @@ export function createMockServer({
   'api/mockServer.check.ts': `// Self-check for the __TITLE__ mock backend. Run with \`npm run check\` (Node strips the types).
 import assert from 'node:assert/strict';
 
-import { createMockServer, RTP, STAKES } from './mockServer.ts';
+import { createMockServer, RTP, STAKES } from '../../../../../src/games/__ID__/api/mockServer.ts';
 
 let seed = 42;
 const random = () => (seed = (seed * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32;
@@ -372,25 +376,28 @@ console.log(\`__ID__ mockServer.check: ok (simulated RTP \${rtp.toFixed(4)})\`);
 };
 
 if (scene) {
-  files['pixi/config/game.config.ts'] =
-    `// Pixi config for __TITLE__: preload list, design size and the scene's elements.
-// The scene only builds these and reacts to props. Replace the placeholder panel with real art.
-import type { PixiGameConfig } from 'pixi/GameConfigProxy';
-import type { CanvasConfig, ElementConfig } from 'pixi/viewConfig';
+  files['pixi/config/PixiGameConfig.ts'] =
+    `// Game-level Pixi config for __TITLE__: preload list and design size (view layout: __PASCAL__Config.ts).
+import type { PixiGameConfig } from 'pixi/config/GameConfigProxy';
 
-import { preloadAssets } from '../../../../core/config/gameConfig.ts';
+import { preloadAssets } from '../../../../core/config/GameConfig.ts';
 import { assetConfig } from '../../config/AssetConfig.ts';
 
-export const __ID__PixiConfig = {
+export const PIXI_GAME_CONFIG = {
   preload: preloadAssets(assetConfig),
   design: { width: 720, height: 360, fit: 'contain' },
 } satisfies PixiGameConfig;
+`;
+  files['pixi/config/__PASCAL__Config.ts'] =
+    `// Pixi view config for __TITLE__: canvas size and the scene's elements.
+// The scene only builds these and reacts to props. Replace the placeholder panel with real art.
+import type { CanvasConfig, ElementConfig } from 'pixi/config/viewConfig';
 
 /** Canvas height as a percentage of the screen height, clamped in px. */
-export const __ID__Canvas: CanvasConfig = { heightPct: 30, minHeight: 160, maxHeight: 280 };
+export const CANVAS_CONFIG: CanvasConfig = { heightPct: 30, minHeight: 160, maxHeight: 280 };
 
 /** Placeholder art: one panel. The scene tints it on a result. */
-export const __ID__Elements: ElementConfig[] = [
+export const ELEMENTS_CONFIG: ElementConfig[] = [
   {
     type: 'shape',
     id: 'panel',
@@ -405,26 +412,28 @@ export const __ID__Elements: ElementConfig[] = [
   },
 ];
 `;
-  files['pixi/config/config.check.ts'] =
-    `// Self-check: node --experimental-strip-types --no-warnings src/games/__ID__/pixi/config/config.check.ts
+  files['pixi/config/__PASCAL__Config.check.ts'] =
+    `// Self-check: node --experimental-strip-types --no-warnings tests/checks/games/__ID__/pixi/config/__PASCAL__Config.check.ts
 // The game's Pixi config and its elements are valid.
-import { validatePixiConfig } from '../../../../pixi/GameConfigProxy.ts';
-import { validateCanvas, validateElements } from '../../../../pixi/viewConfig.ts';
-import { __ID__Canvas, __ID__Elements, __ID__PixiConfig } from './game.config.ts';
+import { validatePixiConfig } from '../../../../../../src/pixi/config/GameConfigProxy.ts';
+import { validateCanvas, validateElements } from '../../../../../../src/pixi/config/viewConfig.ts';
+import { CANVAS_CONFIG, ELEMENTS_CONFIG } from '../../../../../../src/games/__ID__/pixi/config/__PASCAL__Config.ts';
+import { PIXI_GAME_CONFIG } from '../../../../../../src/games/__ID__/pixi/config/PixiGameConfig.ts';
 
-validatePixiConfig(__ID__PixiConfig, '__ID__PixiConfig');
-validateCanvas(__ID__Canvas, '__ID__Canvas');
-validateElements(__ID__Elements, '__ID__Elements');
+validatePixiConfig(PIXI_GAME_CONFIG, 'PIXI_GAME_CONFIG');
+validateCanvas(CANVAS_CONFIG, 'CANVAS_CONFIG');
+validateElements(ELEMENTS_CONFIG, 'ELEMENTS_CONFIG');
 
-console.log('__ID__ config.check: ok');
+console.log('__ID__ __PASCAL__Config.check: ok');
 `;
-  files['pixi/view/__PASCAL__Scene.ts'] = `import { Container, type Graphics } from 'pixi.js';
+  files['pixi/views/__PASCAL__Scene.ts'] = `import { Container, type Graphics } from 'pixi.js';
 
-import { buildElements } from 'pixi/buildView';
-import { applyPlacement, stageFit } from 'pixi/layout';
-import type { PixiScene, SceneContext } from 'pixi/scene';
+import { buildElements } from 'pixi/stage/buildView';
+import { applyPlacement, stageFit } from 'pixi/display/layout';
+import type { PixiScene, SceneContext } from 'pixi/stage/scene';
 
-import { __ID__Elements, __ID__PixiConfig } from '../config/game.config';
+import { ELEMENTS_CONFIG } from '../config/__PASCAL__Config';
+import { PIXI_GAME_CONFIG } from '../config/PixiGameConfig';
 
 /** What React tells the scene. The scene never calls the backend and never decides an outcome. */
 export type __PASCAL__SceneProps = { result: 'won' | 'lost' | null };
@@ -434,7 +443,7 @@ export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
   private root = new Container();
 
   init(ctx: SceneContext<never>, props: __PASCAL__SceneProps) {
-    this.root.addChild(buildElements(__ID__Elements));
+    this.root.addChild(buildElements(ELEMENTS_CONFIG));
     ctx.root.addChild(this.root);
     this.update(props);
   }
@@ -445,13 +454,13 @@ export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
   }
 
   resize(width: number, height: number) {
-    applyPlacement(this.root, stageFit(__ID__PixiConfig.design, { width, height }, __ID__PixiConfig.design.fit));
+    applyPlacement(this.root, stageFit(PIXI_GAME_CONFIG.design, { width, height }, PIXI_GAME_CONFIG.design.fit));
   }
 
   destroy() {}
 }
 `;
-  files['__PASCAL__Screen.tsx'] = files['__PASCAL__Screen.tsx'].replace(
+  files['views/__PASCAL__Screen.tsx'] = files['views/__PASCAL__Screen.tsx'].replace(
     '/** Placeholder screen:',
     'const createScene = () => new __PASCAL__Scene();\n\n/** Placeholder screen:',
   );
@@ -459,7 +468,8 @@ export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
 // sound files named in SoundLoadConfig are checked by scripts/check-configs.ts
 
 for (const [name, content] of Object.entries(files)) {
-  const path = `${dir}/${fill(name)}`;
+  const root = name.endsWith('.check.ts') ? checksDir : dir;
+  const path = `${root}/${fill(name)}`;
   mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true });
   writeFileSync(path, fill(withPieces(content)));
 }
@@ -478,14 +488,14 @@ if (sound) for (const ext of ['mp3', 'ogg']) mkdirSync(`public/assets/${id}/soun
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const registerCheck = (file) =>
-  (pkg.scripts.check += ` && node --experimental-strip-types --no-warnings ${dir}/${file}`);
+  (pkg.scripts.check += ` && node --experimental-strip-types --no-warnings ${checksDir}/${file}`);
 registerCheck('api/mockServer.check.ts');
-if (scene) registerCheck('pixi/config/config.check.ts');
+if (scene) registerCheck(fill('pixi/config/__PASCAL__Config.check.ts'));
 writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
 
-execSync(`npx eslint --fix ${dir}`, { stdio: 'inherit' });
+execSync(`npx eslint --fix ${dir} ${checksDir}`, { stdio: 'inherit' });
 console.log(`
 Created ${dir}. Next:
   npm run dev -- ${id}      open the placeholder game
   npm run check             structure rules + this game's mock backend self-check
-Then replace the placeholder play() rules and screen (docs/03-GAME-DEVELOPMENT-GUIDE.md).${scene ? `\nScene: edit pixi/config/game.config.ts and pixi/view/${Pascal}Scene.ts.` : ''}${sound ? `\nSound: add files under public/assets/${id}/sounds/{mp3,ogg}/ and list them in config/SoundLoadConfig.ts.` : ''}`);
+Then replace the placeholder play() rules and screen (docs/03-GAME-DEVELOPMENT-GUIDE.md).${scene ? `\nScene: edit pixi/config/${Pascal}Config.ts and pixi/views/${Pascal}Scene.ts.` : ''}${sound ? `\nSound: add files under public/assets/${id}/sounds/{mp3,ogg}/ and list them in config/SoundLoadConfig.ts.` : ''}`);

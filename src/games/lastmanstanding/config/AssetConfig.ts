@@ -1,5 +1,5 @@
 // Last Man Standing: every local file the game loads: only its fonts (the screens are drawn with CSS and text).
-import type { AssetConfig } from '../../../core/config/gameConfig.ts';
+import type { AssetConfig } from '../../../core/config/GameConfig.ts';
 
 export const assetConfig = {
   // titles and numbers use display, everything else body (CSS and Pixi text follow both)

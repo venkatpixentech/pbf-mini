@@ -26,7 +26,7 @@ Two optional flags add the parts a game may need (pass them after `--` with npm:
 | Flag | Adds | Result |
 |---|---|---|
 | (none) | React only | no Pixi, no audio |
-| `--scene` | `pixi/config/game.config.ts` (preload, design size, canvas share, elements), `pixi/config/config.check.ts`, `pixi/view/<Name>Scene.ts`; the screen draws it in a `<PixiStage critical>` and `renderer` becomes `'pixi'` | Pixi loads with the screen, never in the boot |
+| `--scene` | `pixi/config/PixiGameConfig.ts` (preload, design size), `pixi/config/<Name>Config.ts` (canvas share, elements), `tests/checks/games/<id>/pixi/config/<Name>Config.check.ts`, `pixi/views/<Name>Scene.ts`; the screen draws it in a `<PixiStage critical>` and `renderer` becomes `'pixi'` | Pixi loads with the screen, never in the boot |
 | `--sound` | `sound/sound.config.ts`, `sound/sound.check.ts` (valid config and every named file exists as mp3 and ogg), `public/assets/<id>/sounds/{mp3,ogg}/`; the screen calls `useSound` and shows a React mute button | the audio code loads with the screen, never in the boot; works with or without `--scene` |
 
 `npm run verify-scaffold` proves the workflow on a clean copy of the project (`npm ci` in a temp folder, the four variants scaffolded, checked, type-checked, linted, built, and asserted to load Pixi and audio only where they are used; `-- --fast` reuses this workspace's `node_modules` for a quick run).
@@ -35,17 +35,22 @@ Two optional flags add the parts a game may need (pass them after `--` with npm:
 
 ```
 src/games/<id>/
-  index.ts                  the only file the core reads: export default defineGame({...})
-  <Id>Screen.tsx            root screen (React); gets { api, init, launch }
-  <id>.css                  game styles (use the pbf-* classes and CSS tokens from src/styles.css)
+  index.ts                  the only file the core reads: export { default } from ./app/GameApp
+  app/GameApp.ts            export default defineGame({...}): game definition and startup wiring
+  config/                   the five config files (below)
+  views/
+    <Name>Screen.tsx        root screen (React); gets { api, init, launch }
+    <id>.css                game styles (use the pbf-* classes and CSS tokens from src/styles.css)
+    components/             game-specific UI, when needed
+  models/                   game data and types shared across api, config, views and scenes (Pixi-free)
+  translations/index.ts     typed translation access
   api/
     types.ts                the backend contract: Api interface, InitResponse, error codes
     mockServer.ts           MOCK backend that implements the Api
     mockData.ts             synthetic data (never real player names or user data)
-    mockServer.check.ts     self-check of the mock backend rules (run by `npm run check`)
   sound/                    optional (`--sound`): sound.config.ts (the SoundGameConfig) and its self-check; the files are in public/assets/<id>/sounds/
-  pixi/                     optional (`--scene`), all Pixi code: view/ holds one <Name>Scene.ts (or effect) per canvas, config/ holds one <name>.config.ts per canvas (all layout, styling, timings, assets, canvas portion) plus game.config.ts (the game-level PixiGameConfig: preload and effects)
-  screens/                  optional: one file per screen group, for multi-screen games
+  pixi/                     optional (`--scene`), all Pixi code: views/ holds one <Name>Scene.ts (or effect) per canvas, config/ holds one <Name>Config.ts per canvas (all layout, styling, timings, assets, canvas portion) plus PixiGameConfig.ts (the game-level PixiGameConfig: preload and effects)
+
 public/assets/<id>/         the game's own art (shared art lives in public/assets/common; a build ships only common + this folder)
 ```
 
@@ -59,13 +64,13 @@ public/assets/<id>/         the game's own art (shared art lives in public/asset
 
 Use `mockTransport(latencyMs)` for `reply` and `fail`, and `roundMoney` from `core/services/money` for every money calculation. Accept `{ latencyMs, random, currency, initError }` options so tests can seed it. The server owns the wallet and every outcome. Support `?mockInitError=MAINTENANCE|SESSION_EXPIRED|SESSION_INVALID` through `mockInitError()` in `index.ts`.
 
-### 3. Write the self-check (`api/mockServer.check.ts`)
+### 3. Write the self-check (`tests/checks/games/<id>/api/mockServer.check.ts`)
 
-Run the mock with `latencyMs: 0` and a seeded random. Assert the rules that matter: stakes are taken, wins pay out, losses do not, invalid input is rejected with the right code, and a simulated RTP is in range for betting games. Node runs it with type stripping, so use plain fields (no constructor parameter properties) and `.ts` import suffixes. See `src/games/higherlower/api/mockServer.check.ts`.
+Run the mock with `latencyMs: 0` and a seeded random. Assert the rules that matter: stakes are taken, wins pay out, losses do not, invalid input is rejected with the right code, and a simulated RTP is in range for betting games. Node runs it with type stripping, so use plain fields (no constructor parameter properties) and `.ts` import suffixes. See `tests/checks/games/higherlower/api/mockServer.check.ts`.
 
-### 4. The five config files (`config/`) and the entry (`index.ts`)
+### 4. The five config files (`config/`) and the entry (`app/GameApp.ts`)
 
-Every game, React-only or React + Pixi, keeps its settings in five files under `src/games/<id>/config/` (types and validators: `src/core/config/gameConfig.ts`). They are the source of truth for the settings the game uses; a missing capability is an empty config (a silent game has `soundFiles: []`). They never decide outcomes or balances: the game's API does.
+Every game, React-only or React + Pixi, keeps its settings in five files under `src/games/<id>/config/` (types and validators: `src/core/config/GameConfig.ts`). They are the source of truth for the settings the game uses; a missing capability is an empty config (a silent game has `soundFiles: []`). They never decide outcomes or balances: the game's API does.
 
 | File | Export | Owns |
 |---|---|---|
@@ -79,16 +84,16 @@ React + Pixi games also keep canvas-only settings (design size, scene elements, 
 
 `npm run check` and `npm run build` run `scripts/check-configs.ts`: the five files must exist and be valid together, and every file `AssetConfig` declares (and the image a declared JSON atlas names) and every sound `SoundLoadConfig` lists must exist, or the build stops before Vite runs (proved by `tests/build-assets.check.mjs`).
 
-`index.ts` registers the game from the configs:
+`app/GameApp.ts` registers the game from the configs (`index.ts` only re-exports it):
 
 ```ts
-import { gameFonts, preloadAssets } from 'core/config/gameConfig';
-import { defineGame } from 'core/game/defineGame';
+import { gameFonts, preloadAssets } from 'core/config/GameConfig';
+import { defineGame } from 'core/app/defineGame';
 import { mockInitError } from 'core/services/mockTransport';
 
-import { createMockServer } from './api/mockServer';
-import { assetConfig } from './config/AssetConfig';
-import { gameConfig } from './config/GameConfig';
+import { createMockServer } from '../api/mockServer';
+import { assetConfig } from '../config/AssetConfig';
+import { gameConfig } from '../config/GameConfig';
 
 export default defineGame({
   id: gameConfig.id,
@@ -99,23 +104,23 @@ export default defineGame({
   preload: preloadAssets(assetConfig), // the images the first scene draws
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
-  loadScreen: () => import('./MyGameScreen').then((m) => m.MyGameScreen),
+  loadScreen: () => import('../views/MyGameScreen').then((m) => m.MyGameScreen),
 });
 ```
 
 The core handles launch params, the loading lifecycle (session, fonts, screen code and critical assets in parallel, with real progress), blocking error screens, and the PBF desktop frame. The game only renders its screen. Loading rules (details in [05-LOADING-PERFORMANCE.md](05-LOADING-PERFORMANCE.md)):
 
-- Keep `index.ts` light: it is in the boot bundle. Import the screen only through `loadScreen`, and import asset lists from config files, never from scene classes (that would pull Pixi into the boot bundle).
-- A Pixi game sets `renderer: 'pixi'` in `GameConfig.ts` and `startup: pixiStartup` in `index.ts` (`import { pixiStartup } from 'pixi/startup'`), and marks exactly one stage on its first screen `<PixiStage critical ...>`; the loading overlay stays up until that stage has drawn its first frame. The boot itself imports no renderer: `pixiStartup` loads Pixi through `import()`. A DOM game declares no `startup`.
+- Keep `app/GameApp.ts` light: it is in the boot bundle. Import the screen only through `loadScreen`, and import asset lists from config files, never from scene classes (that would pull Pixi into the boot bundle).
+- A Pixi game sets `renderer: 'pixi'` in `GameConfig.ts` and `startup: pixiStartup` in `app/GameApp.ts` (`import { pixiStartup } from 'pixi/stage/startup'`), and marks exactly one stage on its first screen `<PixiStage critical ...>`; the loading overlay stays up until that stage has drawn its first frame. The boot itself imports no renderer: `pixiStartup` loads Pixi through `import()`. A DOM game declares no `startup`.
 - Only what the first screen needs is marked `preload: true`. Use small game atlases (a 3-frame atlas, not a 21-frame shared one) and optimised SVGs.
-- Files under `public/assets` are referenced through `assetUrl()` (`core/boot/assetUrl`), never as `/assets/...`: builds are served from any path and the URL carries a content version.
+- Files under `public/assets` are referenced through `assetUrl()` (`core/app/assetUrl`), never as `/assets/...`: builds are served from any path and the URL carries a content version.
 
 ### 5. Build the screens
 
-- Build every screen on `GameLayout` (`core/ui/GameLayout`): `header`, `stage`, `controls` fit in about half the mobile height and never scroll; rules, history and feeds go in `info`. Set `--pbf-play-min` in the game CSS; use `CanvasFrame fill` for canvases. See [06-RESPONSIVE-GAME-LAYOUT.md](06-RESPONSIVE-GAME-LAYOUT.md).
+- Build every screen on `GameLayout` (`core/views/GameLayout`): `header`, `stage`, `controls` fit in about half the mobile height and never scroll; rules, history and feeds go in `info`. Set `--pbf-play-min` in the game CSS; use `CanvasFrame fill` for canvases. See [06-RESPONSIVE-GAME-LAYOUT.md](06-RESPONSIVE-GAME-LAYOUT.md).
 
 
-- Start from `GameHeader`, `StakeChips`, `useRoundEngine` (phase sequence; time phases with `useAtServerTime` / `useCountdown` from `core/round`), `useApiMessage` (error code to copy) from `src/core`.
+- Start from `GameHeader`, `StakeChips`, `useRoundEngine` (phase sequence; time phases with `useAtServerTime` / `useCountdown` from `core/hooks/useServerClock`), `useApiMessage` (error code to copy) from `src/core`.
 - Reuse the `pbf-*` classes (`pbf-btn`, `pbf-card`, `pbf-pill`, `pbf-caption`) and tokens before writing new CSS.
 - Multi-screen games keep a stack of screens in React state. Do not add a router.
 - Money display always goes through `formatMoney`.
@@ -125,7 +130,7 @@ The core handles launch params, the loading lifecycle (session, fonts, screen co
 | Need | Use |
 |---|---|
 | Buttons, panels, transitions, counters, stamps | CSS |
-| Small one-off effect (confetti, glow) | `startBurst` from `pixi/wrapper/PixParticleComp`, drawn inside the scene's stage; its numbers live in the game's `pixi/config/game.config.ts` |
+| Small one-off effect (confetti, glow) | `startBurst` from `pixi/display/PixParticleComp`, drawn inside the scene's stage; its numbers live in the game's `pixi/config/PixiGameConfig.ts` |
 | Reusable or eventful gameplay surface | a typed `PixiScene` class plus `<PixiStage>` |
 
 Canvas code follows a view + config split and strict scene rules: see [04-RENDERING-REACT-PIXI.md](04-RENDERING-REACT-PIXI.md). Inside `GameLayout` wrap the stage in `<CanvasFrame config={config.canvas} fill>`.
@@ -135,7 +140,7 @@ Canvas code follows a view + config split and strict scene rules: see [04-RENDER
 Add the check file to the `check` script in `package.json`:
 
 ```
-node --experimental-strip-types --no-warnings src/games/<id>/api/mockServer.check.ts
+node --experimental-strip-types --no-warnings tests/checks/games/<id>/api/mockServer.check.ts
 ```
 
 `npm run check:games` fails if a game has a self-check that `check` does not run.
@@ -149,7 +154,7 @@ If a dev server shows a blank page after you restructure files, restart it (Vite
 ## Definition of done
 
 - [ ] Contract, mock backend and self-check exist and pass
-- [ ] `index.ts` registered; `npm run dev -- <id>` boots to the first screen
+- [ ] `app/GameApp.ts` registered; `npm run dev -- <id>` boots to the first screen
 - [ ] All screens built on the shared core pieces and PBF tokens and assets
 - [ ] Pixi used only where listed in step 6
 - [ ] `typecheck`, `lint`, `check`, `build` all green

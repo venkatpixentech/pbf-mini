@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { type PhaseChange, type PhaseDef, RoundEngine } from 'core/services/RoundEngine';
+import { type PhaseChange, type PhaseDef, RoundEngine } from 'core/models/RoundEngine';
 
 /** Countdowns come from server time (useCountdown), never from this hook; `onPhase` may change without resubscribing. */
 export function useRoundEngine<P extends string>(

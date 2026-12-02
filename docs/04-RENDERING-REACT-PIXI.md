@@ -8,7 +8,7 @@ canvas gameplay and heavy effects. This doc covers how the two connect and the r
 | Need | Use |
 |---|---|
 | Buttons, panels, text, counters, stamps, transitions | React + CSS (no animation library is installed) |
-| A small one-off canvas effect (confetti, glow) | draw it inside the scene's existing stage: `startBurst` (`src/pixi/wrapper/PixParticleComp.ts`), numbers in the game's `pixi/config/game.config.ts`. A game never opens a second Application for an effect |
+| A small one-off canvas effect (confetti, glow) | draw it inside the scene's existing stage: `startBurst` (`src/pixi/display/PixParticleComp.ts`), numbers in the game's `pixi/config/PixiGameConfig.ts`. A game never opens a second Application for an effect |
 | A gameplay surface with state or events (card flip, crash curve) | a typed `PixiScene` class inside `<PixiStage>` |
 
 A game that needs no canvas sets `renderer: 'dom'` and never downloads Pixi (Last Man Standing). The Pixi layer
@@ -19,17 +19,17 @@ no renderer; a Pixi game opts in with `startup: pixiStartup` (doc 05).
 
 | File | Role |
 |---|---|
-| `pixi/PixiStage.tsx` | React component that owns one Pixi `Application` per mount and runs a scene in it |
-| `pixi/scene.ts` | Scene contract: `PixiScene`, `SceneContext`, `SceneFactory`, `StageAsset` |
-| `pixi/CanvasFrame.tsx` | The canvas box: height from a view config, or `fill` to fill a layout slot |
-| `pixi/viewConfig.ts` | Typed config shapes (canvas portion, text/sprite/shape/group elements) and validators |
-| `pixi/buildView.ts` | `buildElements(config, data)`: config element list to Pixi objects, with data binding |
-| `pixi/theme.ts` | `COLORS`, `FONTS`, `TIER_COLORS` as Pixi values (names match the CSS tokens) |
-| `pixi/stageAssets.ts`, `preload.ts`, `warmup.ts` | Ref-counted stage assets, boot preload, WebGL warm-up (docs 05, 07) |
-| `pixi/startup.ts` | `pixiStartup`: the boot hooks a Pixi game passes to `defineGame` (lazy preload, warm-up, first-frame wait) |
-| `pixi/AnimationServiceProxy.ts` | Tweens and easings without an animation library (`tween`, `wait`, `killTweensOf`, `ease`, `window01`; the old `AnimationProxy` method names and gsap ease strings are accepted). One ticker callback per stage, stopped on unmount |
-| `pixi/wrapper/PixParticleComp.ts` | `startBurst(ctx, config)`: a particle burst inside the existing stage (physics in `PixParticleStep.ts`) |
-| `pixi/GameConfigProxy.ts` | `PixiGameConfig` (preload, effects; later spine, sounds, host) and `validatePixiConfig`. A game writes `{ ... } satisfies PixiGameConfig` in `pixi/config/game.config.ts` |
+| `pixi/stage/PixiStage.tsx` | React component that owns one Pixi `Application` per mount and runs a scene in it |
+| `pixi/stage/scene.ts` | Scene contract: `PixiScene`, `SceneContext`, `SceneFactory`, `StageAsset` |
+| `pixi/stage/CanvasFrame.tsx` | The canvas box: height from a view config, or `fill` to fill a layout slot |
+| `pixi/config/viewConfig.ts` | Typed config shapes (canvas portion, text/sprite/shape/group elements) and validators |
+| `pixi/stage/buildView.ts` | `buildElements(config, data)`: config element list to Pixi objects, with data binding |
+| `pixi/config/theme.ts` | `COLORS`, `FONTS`, `TIER_COLORS` as Pixi values (names match the CSS tokens) |
+| `pixi/assets/stageAssets.ts`, `preload.ts`, `warmup.ts` | Ref-counted stage assets, boot preload, WebGL warm-up (docs 05, 07) |
+| `pixi/stage/startup.ts` | `pixiStartup`: the boot hooks a Pixi game passes to `defineGame` (lazy preload, warm-up, first-frame wait) |
+| `pixi/display/AnimationServiceProxy.ts` | Tweens and easings without an animation library (`tween`, `wait`, `killTweensOf`, `ease`, `window01`; the old `AnimationProxy` method names and gsap ease strings are accepted). One ticker callback per stage, stopped on unmount |
+| `pixi/display/PixParticleComp.ts` | `startBurst(ctx, config)`: a particle burst inside the existing stage (physics in `PixParticleStep.ts`) |
+| `pixi/config/GameConfigProxy.ts` | `PixiGameConfig` (preload, effects; later spine, sounds, host) and `validatePixiConfig`. A game writes `{ ... } satisfies PixiGameConfig` in `pixi/config/PixiGameConfig.ts` |
 | `core/utils/LoggerService.ts` | `Logger` and `warnOnce` |
 | `pixi/hooks/useStageStatus.ts` | The shared `onError` and `onRecovered` props of a stage |
 
@@ -44,17 +44,17 @@ that serves the game UI stays in React. The master checklist of carried legacy c
 
 React lays out the page and the canvas box. These serve only what is drawn inside a canvas:
 
-- **Assets.** A game declares them in `pixi/config/game.config.ts` (`PixiGameConfig`: `assets`, `bundles`, `spine`, `design`).
+- **Assets.** A game declares them in `pixi/config/PixiGameConfig.ts` (`PixiGameConfig`: `assets`, `bundles`, `spine`, `design`).
   `AssetDef` kinds: image, atlas, `sequence` (`{n}` sheets), canvas `font`, `bmpfont`; `src` may hold `{res}` (`@1x` or `@0.5x`).
   `<PixiStage assets={...} spine={...}>` takes a lease before the scene starts and releases it after the Application is destroyed; a
   scene can also take bundles with `AssetLoader.acquireBundles`. Leases are ref-counted per alias (two stages share one load), a file
   gets a timeout and one retry, a failure is `StageError` kind `assets`, and a failed or half-loaded asset is cleaned up on release.
   Core: `AssetLoader.ts` (adapted from the legacy loader), `AssetRegistry.ts` (the ownership rules, shared with Spine).
-- **Display wrappers.** `pixi/wrapper/PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `PixAnimatedSprite` and
-  `pixi/UIUtilService.ts` (texture lookup, text that shrinks to `maxWidth` or `maxLines`, frame lists, shapes), adapted from
+- **Display wrappers.** `pixi/display/PixSprite`, `PixText`, `PixBMPText`, `PixGraphics`, `PixAnimatedSprite` and
+  `pixi/display/UIUtilService.ts` (texture lookup, text that shrinks to `maxWidth` or `maxLines`, frame lists, shapes), adapted from
   the legacy files. `buildElements` also builds `bitmapText`, `animatedSprite` and a `spine` placeholder, plus the arc, polygon and
   gradient shapes.
-- **Layout.** `pixi/layout.ts`: pure `fitScale`, `stageFit` (letterbox a design size into the stage), `placeInBox` and
+- **Layout.** `pixi/display/layout.ts`: pure `fitScale`, `stageFit` (letterbox a design size into the stage), `placeInBox` and
   `applyPlacement`. A scene lays out in design pixels and applies `stageFit(design, size)` from `resize(width, height)`.
   `DeviceConfigProxy` gives the asset resolution and device class.
 - **Interaction.** For an object that is part of a scene's artwork and needs a tap: give its element an `interactive: { event }` block
@@ -72,7 +72,7 @@ React lays out the page and the canvas box. These serve only what is drawn insid
 ## `<PixiStage>`
 
 ```tsx
-<CanvasFrame config={cardRevealConfig.canvas} fill className="hol-stage">
+<CanvasFrame config={CARD_REVEAL_CONFIG.canvas} fill className="hol-stage">
   <PixiStage
     critical                       // the first screen's main canvas: the boot waits for its first frame
     scene={createScene}            // stable factory: () => new CardRevealScene()
@@ -125,10 +125,10 @@ Rules:
 
 Every canvas has a config file (what to draw) and a view (how it moves):
 
-- **Config** `pixi/config/<name>.config.ts`: canvas portion (`canvas: { heightPct, minHeight, maxHeight }`, used
+- **Config** `pixi/config/<Name>Config.ts`: canvas portion (`canvas: { heightPct, minHeight, maxHeight }`, used
   when not in a layout slot), element list (positions, sizes, fonts and colours by theme name), timings,
   assets. This is the file to edit to change the canvas.
-- **View** `pixi/view/<Name>Scene.ts`: `buildElements(config.elements, data)` builds the objects; each object is
+- **View** `pixi/views/<Name>Scene.ts`: `buildElements(config.elements, data)` builds the objects; each object is
   labelled with its config `id` (`getChildByLabel`). No literal sizes, colours, fonts or timings in the view.
 - Element types: `text` (`text` or `bind`, optional `upper`), `sprite` (`alias`, may contain `{key}` tokens
   such as `{tier}Badge`), `shape` (`fill`, `fillBind` or `stroke`), `group` (children).
@@ -136,7 +136,7 @@ Every canvas has a config file (what to draw) and a view (how it moves):
   have a size); a missing texture or bind value warns once and draws nothing instead of throwing.
 - Live drawings (the crash curve) stay in the view, but their padding, widths, colours and labels come
   from the config.
-- Each Pixi game has a `pixi/config/config.check.ts` self-check that validates its configs in Node.
+- Each Pixi game has a `pixi/config/<Name>Config.check.ts` self-check that validates its configs in Node.
 
 Reference implementations: `src/games/higherlower/pixi/` (card reveal: flip, staged reveal, OVR roll) and
 `src/games/accacrash/pixi/` (`view/` + `config/`) (crash curve with a pulsing head, labels from config).
@@ -145,9 +145,9 @@ Pixi views in the current games (3 views in 2 games; each has its own config):
 
 | Game | View | What it does | File |
 |---|---|---|---|
-| Higher or Lower | Card reveal | Flips the cards and runs the staged reveal (`PixiScene` class, `critical`) | `src/games/higherlower/pixi/view/CardRevealScene.ts` |
-| Higher or Lower | Win confetti | One burst per won round, drawn inside the card stage with `startBurst` (no second canvas) | `src/games/higherlower/pixi/view/CardRevealScene.ts` |
-| Acca Crash | Crash curve | Draws the live curve with a pulsing head (`PixiScene` class) | `src/games/accacrash/pixi/view/CrashCurveScene.ts` |
+| Higher or Lower | Card reveal | Flips the cards and runs the staged reveal (`PixiScene` class, `critical`) | `src/games/higherlower/pixi/views/CardRevealScene.ts` |
+| Higher or Lower | Win confetti | One burst per won round, drawn inside the card stage with `startBurst` (no second canvas) | `src/games/higherlower/pixi/views/CardRevealScene.ts` |
+| Acca Crash | Crash curve | Draws the live curve with a pulsing head (`PixiScene` class) | `src/games/accacrash/pixi/views/CrashCurveScene.ts` |
 | Last Man Standing | none | `renderer: 'dom'`, plain React and CSS | n/a |
 
 ## Verified behaviour

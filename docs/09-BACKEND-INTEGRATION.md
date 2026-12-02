@@ -10,12 +10,12 @@ are specifications, never production logic.
 | Piece | File | Role |
 |---|---|---|
 | Contract | `src/games/<id>/api/types.ts` | The game's `Api` interface, `InitResponse` (extends `CoreInit`), error code union. Source of truth for the shapes below. |
-| Client factory | `defineGame({ createApi })` in `src/games/<id>/index.ts` | Builds the api from the launch params. Today every game returns its mock server here (marked `MOCK`). |
-| Session start | `src/core/boot/GameBoot.tsx` | Calls `init()` once per api instance (also under React StrictMode), 15 s timeout, maps failures to blocking screens. |
+| Client factory | `defineGame({ createApi })` in `src/games/<id>/app/GameApp.ts` | Builds the api from the launch params. Today every game returns its mock server here (marked `MOCK`). |
+| Session start | `src/core/app/GameBoot.tsx` | Calls `init()` once per api instance (also under React StrictMode), 15 s timeout, maps failures to blocking screens. |
 | Errors | `src/core/services/apiError.ts` | `ApiError` with a string `code`; `SessionErrorCode` = `SESSION_INVALID` / `SESSION_EXPIRED` / `MAINTENANCE`. |
 | Player messages | `src/core/hooks/useApiMessage.ts` | Maps a game's error codes to copy. |
 | Mock transport | `src/core/services/mockTransport.ts` | MOCK only: simulated latency, `fail(code)`, and `?mockInitError=MAINTENANCE` (or `SESSION_EXPIRED` / `SESSION_INVALID`). |
-| Launch params | `src/core/boot/launchParams.ts` | `token`, `lang`/`language`, `currency`, `lobbyUrl`, `bankingUrl` from the query string or the hash (hash wins, as PBF does). Only `https` links are honoured. The token goes to the backend only, never logged or stored. |
+| Launch params | `src/core/app/launchParams.ts` | `token`, `lang`/`language`, `currency`, `lobbyUrl`, `bankingUrl` from the query string or the hash (hash wins, as PBF does). Only `https` links are honoured. The token goes to the backend only, never logged or stored. |
 
 Mock latencies: Higher or Lower and Last Man Standing 150 ms, Acca Crash 80 ms. Mock servers own the wallet
 and every outcome, take a seeded `random` and `latencyMs: 0` for self-checks, and are listed in
@@ -29,7 +29,7 @@ and every outcome, take a seeded `random` and `latencyMs: 0` for self-checks, an
 - **Success** returns the response object. **Failure** throws `ApiError` with a string `code`.
 - **The server owns** outcomes, prices, fixtures and the wallet. The client only displays them.
 - **Every money-moving reply carries the new `balance`.**
-- **`init()`** must return at least `{ balance, currency, stakes }` (`CoreInit`, `src/core/game/defineGame.ts`), plus the game's own fields.
+- **`init()`** must return at least `{ balance, currency, stakes }` (`CoreInit`, `src/core/app/defineGame.ts`), plus the game's own fields.
 - **Session errors** can come from `init`: `SESSION_INVALID`, `SESSION_EXPIRED`, `MAINTENANCE`. The core shows a blocking screen for them. Test with `?mockInitError=MAINTENANCE`.
 - **Error codes shared by all games:** `INSUFFICIENT_BALANCE`, `INVALID_STAKE`.
 

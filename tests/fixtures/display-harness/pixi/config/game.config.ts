@@ -1,6 +1,6 @@
 // Display harness config, shaped like a game's game.config.ts. PBF game 1 art and a core font stand in for a game's assets.
-import type { PixiGameConfig } from 'pixi/GameConfigProxy';
-import type { AssetDef, ElementConfig, InteractionConfig } from 'pixi/viewConfig';
+import type { PixiGameConfig } from 'pixi/config/GameConfigProxy';
+import type { AssetDef, ElementConfig, InteractionConfig } from 'pixi/config/viewConfig';
 
 const badges: AssetDef = { kind: 'atlas', alias: 'badges', src: 'displayprobe/images/{res}/badges.json' };
 const digits: AssetDef = { kind: 'bmpfont', alias: 'digits', src: 'displayprobe/fonts/digits.fnt' };

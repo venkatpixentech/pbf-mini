@@ -7,7 +7,7 @@ keep them small.
 
 | Location | What | How it is served |
 |---|---|---|
-| `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Each game lists the faces it uses as assets in its `config/AssetConfig.ts` (`font: [family, weight]`, and `fonts: { display, body }`); `core/boot/fonts.ts` registers them through `assetUrl()` at startup, and the faces marked `preload` are preloaded by the startup-hints plugin and briefly waited for by the boot. A game's own font goes in `public/assets/<id>/fonts/`. The build fails if a declared font file is missing |
+| `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Each game lists the faces it uses as assets in its `config/AssetConfig.ts` (`font: [family, weight]`, and `fonts: { display, body }`); `core/app/fonts.ts` registers them through `assetUrl()` at startup, and the faces marked `preload` are preloaded by the startup-hints plugin and briefly waited for by the boot. A game's own font goes in `public/assets/<id>/fonts/`. The build fails if a declared font file is missing |
 | `public/assets/common/` | Shared art: `icon/` (stat icons), `images/countryIcons/` (flags) | Copied into every build; addressed with `assetUrl()` |
 | `public/assets/<id>/` | One game's own art (today: `higherlower/images/badges.{json,png}`) | Copied only into that game's build |
 
@@ -20,7 +20,7 @@ edited.
 
 ## Addressing: `assetUrl()`
 
-`src/core/boot/assetUrl.ts`:
+`src/core/app/assetUrl.ts`:
 
 ```ts
 assetUrl('common/images/countryIcons/BrazilIcon.svg')
@@ -55,8 +55,8 @@ Slow 4G before the change (doc 05).
 ## Loading
 
 - Pixi assets the first screen draws go in `defineGame({ preload })`; the boot loads them through
-  `pixi/preload.ts` (bounded concurrency, retry, timeout). Stages list their own `assets`; those are
-  ref counted per alias (`pixi/stageAssets.ts`), so a texture shared by two stages survives one of them
+  `pixi/stage/preload.ts` (bounded concurrency, retry, timeout). Stages list their own `assets`; those are
+  ref counted per alias (`pixi/assets/stageAssets.ts`), so a texture shared by two stages survives one of them
   unmounting, and are released on unmount.
 - DOM images (`<img>`) use `assetUrl()` too (Acca Crash flags).
 - Everything not needed for the first screen loads after `pbf:playable`.

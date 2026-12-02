@@ -1,7 +1,7 @@
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 // Higher or Lower backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
 // The server owns outcomes, prices and the round timeline; the client never decides them.
-import type { Card } from '../pixi/view/CardRevealScene.ts';
+import type { Card } from '../models/Card.ts';
 
 export type { Card };
 

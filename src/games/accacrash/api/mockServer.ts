@@ -1,7 +1,7 @@
 // MOCK: replace with the real Acca Crash backend once its contract exists (Q1). The server owns every outcome.
 // m(t) = e^(GROWTH * t) + boosts; P(M >= x) = RTP / x. Boosts change when M is hit, never M, so RTP holds.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
-import { createMockServerClock, type MockServerClock } from '../../../core/round/mockClock.ts';
+import { createMockServerClock, type MockServerClock } from '../../../core/models/mockClock.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
 import { roundMoney } from '../../../core/services/money.ts';
 import { MOCK_SCORERS, TIER_BOOST } from './mockData.ts';

@@ -1,9 +1,9 @@
 // Types, validators and helpers for the five config files in src/games/<id>/config/ (see docs/03).
 // Config never decides outcomes or balances; no browser objects so the validators run in Node.
 import { type SoundGameConfig, validateSoundConfig } from '../audio/SoundConfig.ts';
-import type { GameFonts, GameTranslations, PreloadAsset } from '../game/defineGame.ts';
+import type { GameFonts, GameTranslations, PreloadAsset } from '../app/defineGame.ts';
 import { LANGUAGE_CODE } from '../translations/dictionary.ts';
-import type { PhaseDef } from '../services/RoundEngine.ts';
+import type { PhaseDef } from '../models/RoundEngine.ts';
 
 export type { SoundGameConfig as SoundLoadConfig };
 

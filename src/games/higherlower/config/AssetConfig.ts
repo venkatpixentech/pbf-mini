@@ -1,7 +1,7 @@
 // Every local file Higher or Lower loads; preload marks what the first screen needs.
 // The badge atlas is cut from the PBF progressHub atlas (28 KB instead of 150 KB).
-import type { AssetConfig } from '../../../core/config/gameConfig.ts';
-import { NATIONS } from '../pixi/config/cardReveal.config.ts';
+import type { AssetConfig } from '../../../core/config/GameConfig.ts';
+import { NATIONS } from '../models/Nation.ts';
 
 export const assetConfig = {
   // titles and numbers use display, everything else body (CSS and Pixi text follow both)

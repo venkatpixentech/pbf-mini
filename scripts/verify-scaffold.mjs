@@ -50,8 +50,10 @@ for (const v of variants) {
   const dir = join(work, 'src/games', v.id);
   const has = (f) => existsSync(join(dir, f));
   const want = {
-    'pixi/config/game.config.ts': v.pixi,
-    'pixi/config/config.check.ts': v.pixi,
+    'index.ts': true,
+    'app/GameApp.ts': true,
+    'api/mockServer.ts': true,
+    'pixi/config/PixiGameConfig.ts': v.pixi,
     'config/GameConfig.ts': true,
     'config/AssetConfig.ts': true,
     'config/SoundLoadConfig.ts': true,
@@ -62,8 +64,15 @@ for (const v of variants) {
   if (!existsSync(join(work, 'public/assets', v.id, 'locale/en.json'))) fail(`${v.id}: no public/assets/${v.id}/locale/en.json`);
   for (const [file, expected] of Object.entries(want))
     if (has(file) !== expected) fail(`${v.id}: ${file} should ${expected ? '' : 'not '}exist`);
-  if (v.pixi && !readdirSync(join(dir, 'pixi/view')).some((f) => f.endsWith('Scene.ts')))
-    fail(`${v.id}: no scene file`);
+  if (!readdirSync(join(dir, 'views')).some((f) => /Screen.tsx$/.test(f))) fail(`${v.id}: no views/*Screen.tsx`);
+  if (v.pixi && !readdirSync(join(dir, 'pixi/views')).some((f) => f.endsWith('Scene.ts')))
+    fail(`${v.id}: no scene file in pixi/views`);
+  const checksDir = join(work, 'tests/checks/games', v.id);
+  if (!existsSync(join(checksDir, 'api/mockServer.check.ts')))
+    fail(`${v.id}: no API self-check in tests/checks`);
+  if (v.pixi && !readdirSync(join(checksDir, 'pixi/config')).some((f) => f.endsWith('Config.check.ts')))
+    fail(`${v.id}: no Pixi config self-check in tests/checks`);
+  if (!v.pixi && has('pixi')) fail(`${v.id}: a React-only game must not have a pixi/ folder`);
   if (v.pixi !== (readGameMeta(v.id, join(work, 'src/games')).renderer === 'pixi'))
     fail(`${v.id}: renderer in config/GameConfig.ts does not match --scene`);
 }

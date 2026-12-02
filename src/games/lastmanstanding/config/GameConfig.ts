@@ -1,5 +1,5 @@
 // Last Man Standing: identity and game settings. index.ts registers the game with the shared boot from this file.
-import type { GameConfig } from '../../../core/config/gameConfig.ts';
+import type { GameConfig } from '../../../core/config/GameConfig.ts';
 
 export const gameConfig = {
   id: 'lastmanstanding',

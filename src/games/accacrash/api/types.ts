@@ -32,7 +32,7 @@ export type Bet = {
   payout: number;
 };
 
-/** Server timeline in server ms; `serverTime` only syncs the client clock for countdowns (core/round/serverClock). */
+/** Server timeline in server ms; `serverTime` only syncs the client clock for countdowns (core/models/serverClock). */
 export type RoundTiming = { serverTime: number; opensAt: number; closesAt: number };
 
 export type RoundInfo = { id: string; cards: ScorerCard[]; timing: RoundTiming };
@@ -46,7 +46,7 @@ export type InitResponse = {
   history: number[];
 };
 export type BetResponse = { serverTime: number; balance: number; bets: Bet[] };
-/** Shared round vocabulary (core/round/roundTracker); completed means crashed. */
+/** Shared round vocabulary (core/models/roundTracker); completed means crashed. */
 export type StatusPhase = 'bettingOpen' | 'running' | 'completed';
 export type StatusResponse = {
   roundId: string;
