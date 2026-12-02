@@ -1,7 +1,10 @@
 // npm run new-game <id> "<Game Title>" [-- --scene] [--sound]: scaffolds a placeholder game in src/games/<id>.
 // No flag is React only; --scene adds a Pixi scene (renderer 'pixi'); --sound wires audio (never needs Pixi).
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { GAME_ASSET_FOLDERS, localAssetsRoot } from './assetsRoot.mjs';
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -474,8 +477,14 @@ for (const [name, content] of Object.entries(files)) {
   writeFileSync(path, fill(withPieces(content)));
 }
 
-// English text: flat camelCase keys, no prefix; other languages go next to it as <lang>.json
-mkdirSync(`public/assets/${id}/locale`, { recursive: true });
+const gameAssetsDir = join(localAssetsRoot, id);
+for (const folder of GAME_ASSET_FOLDERS) {
+  const path = join(gameAssetsDir, folder);
+  mkdirSync(path, { recursive: true });
+  if (folder !== 'locale' && readdirSync(path).length === 0) writeFileSync(join(path, '.gitkeep'), '');
+}
+
+// English text: flat camelCase keys, with other languages next to it as <lang>.json.
 const english = {
   play: 'Play',
   playing: 'Playing...',
@@ -483,8 +492,7 @@ const english = {
   lost: 'No win this time',
   mockNote: 'Mock backend: outcomes and balance are simulated. 18+',
 };
-writeFileSync(`public/assets/${id}/locale/en.json`, `${JSON.stringify(english, null, 2)}\n`);
-if (sound) for (const ext of ['mp3', 'ogg']) mkdirSync(`public/assets/${id}/sounds/${ext}`, { recursive: true });
+writeFileSync(join(gameAssetsDir, 'locale/en.json'), `${JSON.stringify(english, null, 2)}\n`);
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const registerCheck = (file) =>

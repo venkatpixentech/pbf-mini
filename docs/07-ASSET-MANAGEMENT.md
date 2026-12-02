@@ -11,12 +11,13 @@ keep them small.
 | `public/assets/common/` | Shared art: `icon/` (stat icons), `images/countryIcons/` (flags) | Copied into every build; addressed with `assetUrl()` |
 | `public/assets/<id>/` | One game's own art (today: `higherlower/images/badges.{json,png}`) | Copied only into that game's build |
 
-**Rule for a new file:** every asset goes in `public/assets/common` (shared) or `public/assets/<id>` (one game). CSS references
-use an absolute `/assets/...` URL; runtime loads use `assetUrl()`, which adds `?v=` so a changed file is never served stale.
+Keep shared files in `public/assets/common/` and game files in `public/assets/<id>/` in this repository. A game uses
+the same ID in `src/games/` and `public/assets/`. Each game has `images/`, `spines/`, `fonts/`, `locale/`,
+`sounds/mp3/`, and `sounds/ogg/`. Add resolution and language subfolders when an asset needs them.
+Use `assetUrl()` for runtime loads so URLs work from a deployed subfolder and carry a content hash.
 
-`accacrash` and `lastmanstanding` have empty asset folders (kept with `.gitkeep`; `npm run new-game` creates
-one per game). Original art comes from the PBF reference project, copied read-only; the PBF project is never
-edited.
+`npm run new-game` creates these folders and an English dictionary. Empty folders use `.gitkeep` so Git tracks them.
+The build omits these markers. Last Man Standing uses the shared dictionary and has an empty game `locale/` folder.
 
 ## Addressing: `assetUrl()`
 
@@ -36,9 +37,14 @@ assetUrl('common/images/countryIcons/BrazilIcon.svg')
 
 ## Build
 
-`vite.config.ts` plugin `game-assets`: `publicDir` is off for builds, and after bundling it copies
-`public/assets/common` plus `public/assets/<GAME_ID>` into `../pbf-game-builds/<id>/assets/`. A build never
-contains another game's art.
+Vite serves `public/assets/` in dev. In production it copies only `common/` and the selected game's folder into
+`../pbf-game-builds/<id>/assets/`. The Vite aliases `@common` and `@assets` point to those source folders.
+`ASSETS_ROOT` can point the tools at an alternate copy during verification. It takes precedence over
+the existing `PBF_ASSETS_ROOT` override.
+
+The build validates that both folders exist. It checks declared assets and atlas images, required dictionaries,
+and both audio formats for each declared sound. Game files cannot duplicate paths in `common/`. The
+`locale/` folders are exempt because shared and game dictionaries have different keys.
 
 ## Caching (host configuration)
 
@@ -46,7 +52,7 @@ contains another game's art.
 |---|---|
 | `index.html` | `Cache-Control: no-cache` |
 | Hashed JS, CSS, fonts | `public, max-age=31536000, immutable` |
-| `public/assets/**` requested with `?v=` | the same immutable header (needs a host rule matching the `v` query) |
+| `assets/**` requested with `?v=` | the same immutable header (needs a host rule matching the `v` query) |
 | Images referenced from inside a JSON atlas (`badges.png`) | revalidate (ETag); Pixi resolves them relative to the JSON, without `?v=` |
 
 Without the `?v=` rule, warm loads revalidate every asset (one 304 round trip each): that cost up to 2 s on

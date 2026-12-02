@@ -1,10 +1,11 @@
 // npm run verify-scaffold [-- --fast] [-- --keep]: scaffolds, checks and builds all four new-game variants
 // in a clean temp copy, so local leftovers cannot hide a broken workflow. --fast links node_modules instead of npm ci.
 import { execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
+import { GAME_ASSET_FOLDERS } from './assetsRoot.mjs';
 import { readGameMeta } from './gameMeta.mjs';
 
 const fast = process.argv.includes('--fast');
@@ -61,7 +62,11 @@ for (const v of variants) {
     'config/UIConfig.ts': true,
     'translations/index.ts': true,
   };
-  if (!existsSync(join(work, 'public/assets', v.id, 'locale/en.json'))) fail(`${v.id}: no public/assets/${v.id}/locale/en.json`);
+  const assets = join(work, 'public/assets', v.id);
+  for (const folder of GAME_ASSET_FOLDERS)
+    if (!statSync(join(assets, folder), { throwIfNoEntry: false })?.isDirectory())
+      fail(`${v.id}: no public/assets/${v.id}/${folder}/`);
+  if (!existsSync(join(assets, 'locale/en.json'))) fail(`${v.id}: no public/assets/${v.id}/locale/en.json`);
   for (const [file, expected] of Object.entries(want))
     if (has(file) !== expected) fail(`${v.id}: ${file} should ${expected ? '' : 'not '}exist`);
   if (!readdirSync(join(dir, 'views')).some((f) => /Screen.tsx$/.test(f))) fail(`${v.id}: no views/*Screen.tsx`);

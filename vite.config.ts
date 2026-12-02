@@ -1,10 +1,11 @@
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite';
+import { defineConfig, normalizePath, searchForWorkspaceRoot, type HtmlTagDescriptor, type Plugin } from 'vite';
 
+import { assetsRoot, localAssetsRoot } from './scripts/assetsRoot.mjs';
 import { readFirstScreenFonts, readGameMeta } from './scripts/gameMeta.mjs';
 import { sharedEnglish } from './vite-plugins/sharedEnglish.mjs';
 import { thirdPartyNotices } from './vite-plugins/thirdPartyNotices.mjs';
@@ -21,38 +22,68 @@ function gameEntry(id: string | undefined) {
   return `${src}/games/${id}/index.ts`;
 }
 
-/** Build only: ship public/assets/common plus this game's own folder, never other games' art. */
-function gameAssets(id: string | undefined): Plugin {
+/** Serve and ship the shared assets and the selected game's assets. */
+function gameAssets(id: string): Plugin {
   let outDir = '';
+  const folders = ['common', id];
+  const override = assetsRoot !== localAssetsRoot;
+  const fsUrl = encodeURI(normalizePath(assetsRoot)).replaceAll('#', '%23').replaceAll('?', '%3F');
+  for (const folder of folders) {
+    const dir = resolve(assetsRoot, folder);
+    if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Missing asset folder: ${dir}`);
+  }
   return {
     name: 'game-assets',
-    apply: 'build',
+    configureServer(server) {
+      if (!override) return;
+      server.middlewares.use((req, res, next) => {
+        const url = req.url ?? '';
+        if (!url.startsWith('/assets/')) return next();
+        const asset = url.slice('/assets/'.length);
+        let parts: string[];
+        try {
+          parts = decodeURIComponent(asset.split('?', 1)[0]).split('/');
+        } catch {
+          res.statusCode = 400;
+          return res.end('Invalid asset URL');
+        }
+        if (!folders.includes(parts[0]) || parts.some((part) => part === '..' || part.includes('\\'))) {
+          res.statusCode = 404;
+          return res.end('Asset folder is not part of this game');
+        }
+        req.url = `/@fs/${fsUrl}/${asset}`;
+        return next();
+      });
+    },
     configResolved: (c) => void (outDir = resolve(c.root, c.build.outDir)),
-    closeBundle() {
-      for (const folder of ['common', id ?? '']) {
-        const from = resolve('public/assets', folder);
-        if (existsSync(from)) cpSync(from, resolve(outDir, 'assets', folder), { recursive: true });
+    writeBundle() {
+      for (const folder of folders) {
+        const from = resolve(assetsRoot, folder);
+        cpSync(from, resolve(outDir, 'assets', folder), {
+          recursive: true,
+          filter: (path) => basename(path) !== '.gitkeep',
+        });
       }
     },
   };
 }
 
-/** 8-hex content hash of every shipped asset, keyed by path under public/assets. */
-function assetVersions(id: string | undefined): Record<string, string> {
+/** 8-hex content hash of every shipped asset, keyed by path under the asset root. */
+function assetVersions(id: string): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
+      if (name === '.gitkeep') continue;
       const file = join(dir, name);
       if (statSync(file).isDirectory()) walk(file);
       else
-        out[relative('public/assets', file).replace(/\\/g, '/')] = createHash('md5')
+        out[relative(assetsRoot, file).replace(/\\/g, '/')] = createHash('md5')
           .update(readFileSync(file))
           .digest('hex')
           .slice(0, 8);
     }
   };
-  for (const folder of ['common', id ?? ''])
-    if (folder && existsSync(`public/assets/${folder}`)) walk(`public/assets/${folder}`);
+  for (const folder of ['common', id]) walk(resolve(assetsRoot, folder));
   return out;
 }
 
@@ -60,11 +91,9 @@ function assetVersions(id: string | undefined): Record<string, string> {
 const PIXI_RENDERER_CHUNKS = /^(WebGLRenderer|SharedSystems|colorToUniform|browserAll|webworkerAll)$/;
 
 /** Preload hints in index.html so critical files download as soon as the HTML is parsed, not after the boot runs. */
-function startupHints(id: string | undefined): Plugin {
-  // gameEntry also checks the game exists
-  const meta = id ? (gameEntry(id), readGameMeta(id, `${src}/games`)) : null;
-  const title = meta?.title ?? 'PBF';
-  const pixiGame = meta?.renderer === 'pixi';
+function startupHints(id: string, versions: Record<string, string>): Plugin {
+  const { title, renderer } = readGameMeta(id, `${src}/games`);
+  const pixiGame = renderer === 'pixi';
   const gameDir = `/src/games/${id}/`;
   return {
     name: 'startup-hints',
@@ -109,8 +138,7 @@ function startupHints(id: string | undefined): Plugin {
             injectTo: 'head',
           }),
         );
-        const versions = assetVersions(id);
-        for (const path of id ? await readFirstScreenFonts(id, `${src}/games`) : []) {
+        for (const path of await readFirstScreenFonts(id, `${src}/games`)) {
           const v = versions[path] ? `?v=${versions[path]}` : '';
           tags.push({
             tag: 'link',
@@ -126,19 +154,24 @@ function startupHints(id: string | undefined): Plugin {
 
 // One game per dev server and per build, chosen by GAME_ID (scripts/dev.mjs, scripts/build.mjs).
 export default defineConfig(({ command }) => {
-  const id = process.env.GAME_ID;
+  const id = process.env.GAME_ID ?? '';
+  const entry = gameEntry(id);
+  const assets = gameAssets(id);
+  const versions = command === 'build' ? assetVersions(id) : {};
   return {
     base: './',
-    publicDir: command === 'build' ? false : 'public',
-    plugins: [sharedEnglish(), react(), gameAssets(id), startupHints(id), thirdPartyNotices()],
-    define: { __ASSET_VERSIONS__: JSON.stringify(command === 'build' ? assetVersions(id) : {}) },
+    publicDir: command === 'serve' && assetsRoot === localAssetsRoot ? 'public' : false,
+    plugins: [sharedEnglish(assetsRoot), react(), assets, startupHints(id, versions), thirdPartyNotices()],
+    define: { __ASSET_VERSIONS__: JSON.stringify(versions) },
     resolve: {
       alias: [
-        { find: '@game', replacement: gameEntry(id) },
+        { find: '@game', replacement: entry },
+        { find: '@assets', replacement: normalizePath(resolve(assetsRoot, id)) },
+        { find: '@common', replacement: normalizePath(resolve(assetsRoot, 'common')) },
         { find: /^(core|pixi|games)\//, replacement: `${src}/$1/` },
       ],
     },
-    server: { port: 3100 },
+    server: { port: 3100, fs: { allow: [searchForWorkspaceRoot(src), assetsRoot] } },
     // Default chunking on purpose: a manual Pixi chunk pulled in Vite's preload helper, so every game loaded Pixi.
     // BUILD_DIR overrides the output folder (default ../pbf-game-builds/<id>).
     build: { outDir: resolve(process.env.BUILD_DIR ?? '../pbf-game-builds', id ?? ''), emptyOutDir: true },

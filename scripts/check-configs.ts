@@ -1,11 +1,13 @@
 // node --experimental-strip-types --no-warnings scripts/check-configs.ts [<gameId> ...] (npm run check and build)
-// Checks each game's configs and their declared assets, dictionaries and sounds. PBF_ASSETS_ROOT replaces public/assets.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix, resolve } from 'node:path';
+// Checks game configs and files in public/assets, or in the configured ASSETS_ROOT.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { soundFile } from '../src/core/audio/SoundStep.ts';
 import { type AssetDecl, validateGameConfigs } from '../src/core/config/GameConfig.ts';
 import { dictionaryProblems } from '../src/core/translations/dictionary.ts';
+import { assetsRoot } from './assetsRoot.mjs';
 
 export const CONFIG_FILES = {
   'GameConfig.ts': 'gameConfig',
@@ -15,16 +17,27 @@ export const CONFIG_FILES = {
   'UIConfig.ts': 'uiConfig',
 } as const;
 
-const assetsRoot = resolve(process.env.PBF_ASSETS_ROOT ?? 'public/assets');
 const all = readdirSync('src/games').filter((d) => existsSync(`src/games/${d}/index.ts`));
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const problems: string[] = [];
+const commonDir = join(assetsRoot, 'common');
+const commonExists = statSync(commonDir, { throwIfNoEntry: false })?.isDirectory();
+if (!commonExists) problems.push('common/: asset folder is missing');
+const sharedFiles = commonExists
+  ? readdirSync(commonDir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name !== '.gitkeep')
+      .map((entry) => relative(commonDir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+      .filter((file) => !file.startsWith('locale/'))
+  : [];
+
+const assetFileExists = (file: string) =>
+  statSync(join(assetsRoot, file), { throwIfNoEntry: false })?.isFile() ?? false;
 
 /** Files a declared asset needs: itself, plus the image a JSON atlas names. */
 function filesOf(a: AssetDecl): string[] {
   const files = [a.src];
   const path = join(assetsRoot, a.src);
-  if (a.src.endsWith('.json') && existsSync(path)) {
+  if (a.src.endsWith('.json') && assetFileExists(a.src)) {
     const meta = (JSON.parse(readFileSync(path, 'utf8')) as { meta?: { image?: string } }).meta;
     if (meta?.image) files.push(posix.join(posix.dirname(a.src), meta.image));
   }
@@ -32,6 +45,14 @@ function filesOf(a: AssetDecl): string[] {
 }
 
 for (const id of ids) {
+  if (!statSync(join(assetsRoot, id), { throwIfNoEntry: false })?.isDirectory()) {
+    problems.push(`${id}/: asset folder is missing`);
+    continue;
+  }
+  for (const file of sharedFiles)
+    if (assetFileExists(`${id}/${file}`))
+      problems.push(`${id}/${file}: duplicates common/${file}; declare the shared asset from common/`);
+
   const dir = resolve('src/games', id, 'config');
   const loaded: Record<string, unknown> = {};
   for (const [file, name] of Object.entries(CONFIG_FILES)) {
@@ -54,7 +75,7 @@ for (const id of ids) {
   }
   for (const a of c.assetConfig.assets)
     for (const file of filesOf(a))
-      if (!existsSync(join(assetsRoot, file)))
+      if (!assetFileExists(file))
         problems.push(`src/games/${id}/config/AssetConfig.ts: "${a.alias}" needs ${file}, which is not in the assets`);
   // every non-English dictionary must have exactly the English keys with the same placeholders
   const readJson = (file: string): unknown => {
@@ -83,18 +104,25 @@ for (const id of ids) {
   // a game key must not reuse a shared key (both are looked up by the same name)
   const sharedEnglish = asDict(dictionaries('common'));
   if (c.gameConfig.translations.gameText) dictionaries(id, sharedEnglish);
-  else if (existsSync(join(assetsRoot, id, 'locale')))
-    problems.push(`${id}/locale/: has dictionaries but GameConfig translations.gameText is false`);
+  else {
+    const localeDir = join(assetsRoot, id, 'locale');
+    if (
+      statSync(localeDir, { throwIfNoEntry: false })?.isDirectory() &&
+      readdirSync(localeDir).some((file) => file.endsWith('.json') && assetFileExists(`${id}/locale/${file}`))
+    )
+      problems.push(`${id}/locale/: has dictionaries but GameConfig translations.gameText is false`);
+  }
 
   for (const s of c.soundLoadConfig.soundFiles) {
-    if (s.langEnabled) continue;
-    for (const ext of ['mp3', 'ogg']) {
-      const file = `${c.soundLoadConfig.soundPath}${ext}/${s.name}.${ext}`;
-      if (!existsSync(join(assetsRoot, file)))
-        problems.push(
-          `src/games/${id}/config/SoundLoadConfig.ts: "${s.name}" needs ${file}, which is not in the assets`,
-        );
-    }
+    const languages = s.langEnabled ? c.gameConfig.translations.languages : [''];
+    for (const lang of languages)
+      for (const ext of ['mp3', 'ogg'] as const) {
+        const file = soundFile(s, c.soundLoadConfig.soundPath, lang, ext);
+        if (!assetFileExists(file))
+          problems.push(
+            `src/games/${id}/config/SoundLoadConfig.ts: "${s.name}" needs ${file}, which is not in the assets`,
+          );
+      }
   }
 }
 
