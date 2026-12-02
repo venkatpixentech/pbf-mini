@@ -16,6 +16,3 @@ export const MOCK_SCORERS: Array<{ name: string; club: string; nation: (typeof N
 
 /** Boost added to the multiplier when a dealt card scores, by rarity. */
 export const TIER_BOOST: Record<Tier, number> = { gold: 0.5, silver: 0.25, bronze: 0.1 };
-
-/** First letters of masked crowd names, after the prototype's "C***3" style. */
-export const CROWD_INITIALS = ['C', 'H', 'A', 'K', 'N', 'G', 'T', 'R', 'M', 'S', 'D', 'P', 'J', 'F', 'B'];

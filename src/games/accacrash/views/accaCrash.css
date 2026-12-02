@@ -456,62 +456,6 @@
   position: relative;
 }
 
-.acca-crowd {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-}
-.acca-crowd-tabs {
-  display: flex;
-  gap: 6px;
-}
-.acca-crowd-tabs button {
-  flex: 1;
-  padding: 6px 4px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface-card-hi);
-  color: var(--text-secondary);
-  font: 800 11px/1 var(--font-body);
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-.acca-crowd-tabs button[aria-selected='true'] {
-  background: var(--action-primary);
-  color: var(--text-on-accent);
-}
-.acca-crowd-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.acca-crowd-summary b {
-  color: var(--action-primary);
-  font-size: 13px;
-}
-.acca-crowd-rows {
-  display: grid;
-  gap: 2px;
-  max-height: 180px;
-  overflow-y: auto;
-}
-.acca-crowd-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: 4px;
-  padding: 5px 4px;
-  font-size: 12px;
-  border-top: 1px solid var(--pbf-white-8);
-}
-.acca-crowd-row .win {
-  color: var(--status-win);
-}
-.acca-crowd-row .lose {
-  color: var(--text-muted);
-}
-
 .acca-splash {
   position: absolute;
   inset: 0;

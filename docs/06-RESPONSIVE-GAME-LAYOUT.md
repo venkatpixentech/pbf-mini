@@ -48,8 +48,8 @@ browser).
 
 | Game | Structure | Problems |
 |---|---|---|
-| Higher or Lower | One long column: header, last cards, banner, run ladder, card canvas, stake, markets, live feed | Markets at 93 to 96% of a phone screen, below the fold at 320x568 (133%); info sits between game and controls |
-| Acca Crash | Header, history, curve canvas, tier legend, scorer cards, ticker, two stacked bet panels, crowd list | Second bet panel below the fold on every phone (100 to 146%); panels stacked vertically under 400 px |
+| Higher or Lower | One long column: header, last cards, banner, run ladder, card canvas, stake, markets | Markets at 93 to 96% of a phone screen, below the fold at 320x568 (133%); info sits between game and controls |
+| Acca Crash | Header, history, curve canvas, tier legend, scorer cards, ticker, two stacked bet panels | Second bet panel below the fold on every phone (100 to 146%); panels stacked vertically under 400 px |
 | Last Man Standing | Long column per screen (setup, play, match, banked) with rules text above the controls | Start button at 83 to 139%; on the play screen the lock bar was a sticky bar over a long page |
 | All | `.app-frame` was the scroll container; canvas height from a share of the window height (`dvh`) | Landscape phones blocked by a "rotate your device" overlay; frame 214 px wide in landscape; sizes followed the window, not an embedding container |
 
@@ -78,8 +78,8 @@ Rules for games:
 
 | Game | `--pbf-play-min` | Header | Stage | Controls | Info |
 |---|---|---|---|---|---|
-| Higher or Lower | 380 px | title, balance, round banner with countdown | card reveal canvas (labels shown when the stage is at least 230 px tall) | stake chips or cash-out (with streak), 6 markets | last cards, run ladder, live feed |
-| Acca Crash | 440 px | title, balance, crash history | curve canvas + scorer cards | two bet panels side by side (quick-stake chips shown when a panel is at least 200 px wide) | ticker, tier boosts, other players' bets |
+| Higher or Lower | 380 px | title, balance, round banner with countdown | card reveal canvas (labels shown when the stage is at least 230 px tall) | stake chips or cash-out (with streak), 6 markets | last cards, run ladder |
+| Acca Crash | 440 px | title, balance, crash history | curve canvas + scorer cards | two bet panels side by side (quick-stake chips shown when a panel is at least 200 px wide) | goal ticker, tier boosts |
 | Last Man Standing | 400 px | title, balance (+ round, cash-out, win stats on the play screen) | setup: league and difficulty; play: this week's fixtures (scroll inside the stage); match: score board and pitch | setup: stakes + start; play: pick summary, cash out, play game week; match: verdict + next actions | rules, top prize, prize ladder, fixture planner, teams, match events, other results, guide |
 
 Gameplay, game logic, mocks and Pixi scenes are unchanged; only where things are placed and their compact

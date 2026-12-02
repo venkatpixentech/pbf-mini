@@ -525,7 +525,7 @@ target `'*'`. Operator tests (OP1 to OP6) must pass before any operator integrat
 | Cash out | yes, timing-critical | yes | yes |
 | Auto cash out | yes | no | no |
 | Result | crash point, goals, scorers | next card | match results |
-| Push | tick, crowd, crash | feed | none |
+| Push | tick, crash | none | none |
 | Maths owner (prototype figure) | RTP 97% | 0.96 | ladder 95% |
 
 ## Security rules and findings

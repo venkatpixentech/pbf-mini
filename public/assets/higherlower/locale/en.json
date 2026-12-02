@@ -1,6 +1,6 @@
 {
   "title": "Higher or Lower",
-  "infoLabel": "Round history and live feed",
+  "infoLabel": "Round history",
   "introLabel": "Higher or Lower introduction",
   "splashLine1": "Higher",
   "splashLine2": "or lower",
@@ -41,10 +41,6 @@
   "runStarted": "Your run · {streak} wins",
   "runNotStarted": "Your run · not started",
   "runBonus": "3 wins for +5%",
-  "feedTitle": "Live feed",
-  "feedNone": "No activity yet.",
-  "feedCashed": "cashed out on {market} at {ovr}",
-  "feedLost": "backed {market} at {ovr}, lost the streak",
   "footerMock": "Mock backend: outcomes, prices and balance are simulated. 18+",
   "msgCorrect": "Correct!",
   "msgWrong": "Wrong, run lost.",

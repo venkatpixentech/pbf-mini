@@ -8,8 +8,6 @@ export const uiConfig = {
     intro: true,
     /** The 4-step coach shown once, after the splash. */
     tutorial: true,
-    /** The simulated "other players" feed in the info section. */
-    feed: true,
   },
   timing: {
     /** The result stays on screen at least this long. */

@@ -106,10 +106,6 @@ test('accacrash 1280x720: both live bets keep their cash-out buttons on screen',
   await expect(cash).toHaveCount(2, { timeout: 30_000 });
   await onScreen(page, '.acca-panel .pbf-btn.coin');
   await expectWide(page);
-  // the other-players tabs (a menu in the info column) switch and stay inside the frame
-  await page.getByRole('tab', { name: 'Top' }).click();
-  await expect(page.getByRole('tab', { name: 'Top' })).toHaveAttribute('aria-selected', 'true');
-  await onScreen(page, '.acca-crowd-tabs');
   await context.close();
 });
 

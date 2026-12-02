@@ -262,26 +262,6 @@
   animation: pbfRise 500ms var(--ease-standard) both;
 }
 
-.hol-feed {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-}
-.hol-feed p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.hol-feed p.win {
-  color: var(--status-win);
-}
-.hol-feed p.lose {
-  color: var(--text-secondary);
-}
-.hol-feed b {
-  color: var(--text-primary);
-}
-
 .hol-splash {
   position: absolute;
   inset: 0;

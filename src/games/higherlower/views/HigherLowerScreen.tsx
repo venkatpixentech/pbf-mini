@@ -21,7 +21,6 @@ import { StakeChips } from 'core/views/components/StakeChips';
 import type { Card, HigherLowerApi, InitResponse, MarketId, ResultResponse, Run } from '../api/types';
 import { statesConfig } from '../config/StatesConfig';
 import { uiConfig } from '../config/UIConfig';
-import { type FeedEvent, nextFeedEvent } from '../models/feed';
 import { type HolKey, useT } from '../translations';
 import { FTUE_STEPS, hasFtueDone, hasSeenIntro, markFtueDone, markIntroSeen } from '../models/ftue';
 import { CARD_REVEAL_CONFIG } from '../pixi/config/CardRevealConfig';
@@ -53,7 +52,6 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<Card[]>([]);
   const [lastOutcome, setLastOutcome] = useState<ResultResponse['outcome']>('no-pick');
-  const [feed, setFeed] = useState<FeedEvent[]>([]);
   // Splash and the 4-step tutorial are each shown once ever (localStorage flags).
   const [introSeen, setIntroSeen] = useState(() => !uiConfig.sections.intro || hasSeenIntro());
   const [ftueStep, setFtueStep] = useState<number | null>(null);
@@ -124,8 +122,6 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
       setCards({ current: s.round.current, next: null });
       setPick(null);
       setMessage(null);
-      const open = s.round.markets.filter((m) => m.available).map((m) => m.id);
-      if (uiConfig.sections.feed) setFeed((f) => [nextFeedEvent(s.round.current, open), ...f].slice(0, 4));
     }
   });
 
@@ -376,22 +372,6 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
           ))}
         </ol>
       </section>
-
-      {uiConfig.sections.feed && (
-        <section className="hol-feed pbf-card" aria-label={t('feedTitle')}>
-          <span className="pbf-caption">{t('feedTitle')}</span>
-          {feed.length === 0 && <p className="hol-muted">{t('feedNone')}</p>}
-          {feed.map((e) => (
-            <p key={e.id} className={e.win ? 'win' : 'lose'}>
-              <b>{e.name}</b>{' '}
-              {t(e.win ? 'feedCashed' : 'feedLost', {
-                market: round.markets.find((m) => m.id === e.market)?.label ?? e.market,
-                ovr: e.ovr,
-              })}
-            </p>
-          ))}
-        </section>
-      )}
 
       <p className="pbf-footer-note">{t('footerMock')}</p>
     </>

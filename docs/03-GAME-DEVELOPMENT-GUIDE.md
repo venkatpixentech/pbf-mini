@@ -169,7 +169,7 @@ If a dev server shows a blank page after you restructure files, restart it (Vite
 | Game | What it shows |
 |---|---|
 | `higherlower` | Timed shared rounds (`useRoundEngine`: betting 8 s, locked, reveal on the scene's `REVEAL_DONE`, result 1.6 s), one critical Pixi scene with a staged reveal, a confetti effect, intro and tutorial overlays, streak cash-out. Mock maths: "at least" markets, price floor(0.96/P, 2 dp), markets close below P 0.08 or above 0.92, streak bonus 5/10/15% at 3/4/5+ wins. |
-| `accacrash` | Live crash rounds with server polling (betting 5 s, polling every 100 ms, ended 3 s), two bet panels with auto cash-out, a curve scene drawn from config, DOM cards and a simulated crowd. Mock maths: P(M >= x) = 0.96/x, multiplier e^(0.06 t), boosts 0.10/0.25/0.50 that never move the crash point. The server decides the paid multiplier (a button showing 1.26x paid 1.27x in a play test). |
+| `accacrash` | Live crash rounds with server polling (betting 5 s, polling every 100 ms, ended 3 s), two bet panels with auto cash-out, a curve scene drawn from config and DOM cards. Mock maths: P(M >= x) = 0.96/x, multiplier e^(0.06 t), boosts 0.10/0.25/0.50 that never move the crash point. The server decides the paid multiplier (a button showing 1.26x paid 1.27x in a play test). |
 | `lastmanstanding` | A multi-screen React game with no Pixi (`renderer: 'dom'`): setup, play, match playback, banked; server-owned fixtures and a 20-round prize ladder. |
 
 Known omissions against the original prototypes: Higher or Lower has no 1-versus-2 mode switch, leaderboards
