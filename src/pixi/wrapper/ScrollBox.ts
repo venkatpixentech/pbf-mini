@@ -1,4 +1,5 @@
-// ScrollBox: adapted from the legacy framework's corelib/pixiwrapper/ScrollBox.ts. Same options, methods (addItems, removeItems, scrollTo, scrollToPosition, scrollTop, scrollBottom, isItemVisible, resize) and signals (onScroll, onProximityChange). Changes: `typed-signals` is replaced by a local Signal (no dependency); it can be driven by the stage's ticker (`options.ticker`), so a paused stage stops momentum; strict-mode typing. Use it for a strip or list drawn inside a scene; page scrolling and page lists stay React.
+// Scrollable list drawn inside a scene; page scrolling stays React.
+// Adapted from the legacy corelib/pixiwrapper/ScrollBox.ts.
 import {
   ColorSource,
   Container,
@@ -38,13 +39,9 @@ export type ScrollBoxOptions = {
   scrollbarWidth?: number;
   scrollbarBackground?: ColorSource;
   scrollbarFill?: ColorSource;
-  /** The ticker that drives scrolling and momentum: the stage's own (`ctx.app.ticker`), so a paused stage stops it. Default: the shared ticker. */
+  /** Pass the stage's ticker so a paused stage stops momentum. */
   ticker?: Ticker;
-  /**
-   * The stage's input state (`ctx.input`). While it is blocked (paused, hidden tab, lost context) the wheel and new drags are
-   * ignored, and a drag in progress ends the moment it blocks: the release may never reach the page, and a strip left
-   * "held" would scroll with the pointer on return.
-   */
+  /** While blocked, input is ignored and a drag in progress ends: its release may never arrive. */
   input?: StageInput;
 } & Omit<ListOptions, 'children'>;
 
@@ -54,27 +51,7 @@ type ProximityEventData = {
   inRange: boolean;
 };
 
-/**
- * Scrollable view, for arranging lists of Pixi container-based elements.
- *
- * Items, that are out of the visible area, are not rendered by default.
- * This behavior can be changed by setting 'disableDynamicRendering' option to true.
- * @example
- * new ScrollBox({
- *     background: 0XFFFFFF,
- *     width: 200,
- *     height: 300,
- *     items: [
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *         new Graphics().drawRect(0, 0, 200, 50).fill(0x000000),
- *     ],
- * });
- */
+/** Items outside the visible area are not rendered unless `disableDynamicRendering` is set. */
 
 export class ScrollBox extends Container {
   protected background!: Graphics;
@@ -110,11 +87,7 @@ export class ScrollBox extends Container {
   protected proximityCheckFrameCounter = 0;
   public onProximityChange = new Signal<(data: ProximityEventData) => void>();
   public onScroll: Signal<(value: number) => void> = new Signal();
-  /**
-   * Fires with the pointer id when a press becomes a scroll: the drag passed `dragTrashHold` (default 10 CSS px, the same threshold as a tap),
-   * or the press landed on a strip that was still coasting. An interaction binding cancels that press (`cancelPointer(id, 'claimed')`), so a
-   * scroll can never also select an item. It replaces the legacy synthetic `pointerupoutside` events with a null event.
-   */
+  /** Fires with the pointer id when a press becomes a scroll, so the binding can cancel it and a scroll never selects. */
   public onDragClaim: Signal<(pointerId: number) => void> = new Signal();
   protected dragEndTouchPoint!: Point;
   protected disableScroll: boolean = false;
@@ -122,27 +95,10 @@ export class ScrollBox extends Container {
   protected scrollbarThumb!: Graphics;
   protected showScrollbar: boolean = false;
 
-  // --- Added for drag/click suppression ---
+  // Suppresses the item tap that ends a drag.
   public suppressClick = false;
   public lastDragTime = 0;
-  // ----------------------------------------
 
-  /**
-   * @param options
-   * @param {number} options.background - background color of the ScrollBox.
-   * @param {number} options.width - width of the ScrollBox.
-   * @param {number} options.height - height of the ScrollBox.
-   * @param {number} options.radius - radius of the ScrollBox and its masks corners.
-   * @param {number} options.elementsMargin - margin between elements.
-   * @param {number} options.vertPadding - vertical padding of the ScrollBox.
-   * @param {number} options.horPadding - horizontal padding of the ScrollBox.
-   * @param {number} options.padding - padding of the ScrollBox (same horizontal and vertical).
-   * @param {boolean} options.disableDynamicRendering - disables dynamic rendering of the ScrollBox,
-   * so even elements the are not visible will be rendered. Be careful with this options as it can impact performance.
-   * @param {boolean} [options.globalScroll=true] - if true, the ScrollBox will scroll even if the mouse is not over it.
-   * @param {boolean} [options.shiftScroll=false] - if true, the ScrollBox will only scroll horizontally if the shift key
-   * is pressed, and the type is set to 'horizontal'.
-   */
   constructor(options?: ScrollBoxOptions) {
     super();
     if (options?.ticker) this.ticker = options.ticker;
@@ -154,22 +110,7 @@ export class ScrollBox extends Container {
     this.ticker.add(this.update, this);
   }
 
-  /**
-   * Initiates ScrollBox.
-   * @param options
-   * @param {number} options.background - background color of the ScrollBox.
-   * @param {number} options.width - width of the ScrollBox.
-   * @param {number} options.height - height of the ScrollBox.
-   * @param {number} options.radius - radius of the ScrollBox and its masks corners.
-   * @param {number} options.elementsMargin - margin between elements.
-   * @param {number} options.vertPadding - vertical padding of the ScrollBox.
-   * @param {number} options.horPadding - horizontal padding of the ScrollBox.
-   * @param {number} options.padding - padding of the ScrollBox (same horizontal and vertical).
-   * @param {boolean} options.disableDynamicRendering - disables dynamic rendering of the ScrollBox,
-   * so even elements the are not visible will be rendered. Be careful with this options as it can impact performance.
-   * @param {boolean} [options.globalScroll=true] - if true, the ScrollBox will scroll even if the mouse is not over it.
-   * @param {boolean} [options.shiftScroll=false] - if true, the ScrollBox will only scroll horizontally if the shift key
-   */
+  /** globalScroll defaults to true (wheel scrolls without hover); shiftScroll needs shift for horizontal. */
   init(options: ScrollBoxOptions) {
     this.options = options;
     this.showScrollbar = options.showScrollbar ?? false;
@@ -231,7 +172,6 @@ export class ScrollBox extends Container {
     const bgColor = options.scrollbarBackground ?? 0x555555;
     const fillColor = options.scrollbarFill ?? 0x999999;
 
-    // Create scrollbar track background
     this.scrollbarTrack = new Graphics();
     if (isVertical) {
       this.scrollbarTrack.rect(this.__width - scrollbarWidth, 0, scrollbarWidth, this.__height);
@@ -241,7 +181,6 @@ export class ScrollBox extends Container {
     this.scrollbarTrack.fill(bgColor);
     this.addChild(this.scrollbarTrack);
 
-    // Create scrollbar thumb (the draggable part)
     this.scrollbarThumb = new Graphics();
     this.scrollbarThumb.rect(0, 0, isVertical ? scrollbarWidth : 40, isVertical ? 40 : scrollbarWidth);
     this.scrollbarThumb.fill(fillColor);
@@ -266,13 +205,11 @@ export class ScrollBox extends Container {
     const boxSize = isVertical ? this.__height : this.__width;
 
     if (listSize <= boxSize) {
-      // No scrolling needed, hide both track and thumb
       this.scrollbarThumb.visible = false;
       this.scrollbarTrack.visible = false;
       return;
     }
 
-    // Content is scrollable, show both
     this.scrollbarThumb.visible = true;
     this.scrollbarTrack.visible = true;
     this.scrollbarThumb.alpha = 1;
@@ -291,36 +228,25 @@ export class ScrollBox extends Container {
     return !!this.__width || !!this.__height;
   }
 
-  /**
-   *  Adds array of items to a scrollable list.
-   * @param {Container[]} items - items to add.
-   */
   addItems(items: Container[]) {
     if (!items?.length) return;
 
     items.forEach((item) => this.addItem(item));
   }
 
-  /** Remove all items from a scrollable list. */
   removeItems() {
     this.proximityStatusCache.length = 0;
     this.list.removeChildren();
   }
 
   checkPointerTouch(): boolean {
-    // Only true if trackpad exists, pointerTouch is true, and a drag is in progress
     return !!(this._trackpad && this._trackpad.pointerTouch && this.isDragging);
   }
 
   checkTouchInteraction(): boolean {
-    // Only true if trackpad exists, touchInteraction is true, and a drag is in progress
     return !!(this._trackpad && this._trackpad.touchInteraction && this.isDragging);
   }
 
-  /**
-   * Adds one or more items to a scrollable list.
-   * @param {Container} items - one or more items to add.
-   */
   addItem<T extends Container[]>(...items: T): T[0] {
     if (items.length > 1) {
       items.forEach((item) => this.addItem(item));
@@ -340,15 +266,13 @@ export class ScrollBox extends Container {
         child.renderable = this.isItemVisible(child);
       }
 
-      // --- Attach pointertap handler to suppress click after drag ---
       child.on('pointertap', (e) => {
-        // Suppress click if a drag just happened (within 300ms)
+        // Swallow a tap within 300 ms of a drag.
         if (this.suppressClick || Date.now() - this.lastDragTime < 300) {
           e.stopPropagation?.();
           return;
         }
       });
-      // -------------------------------------------------------------
     }
 
     this.resize();
@@ -356,21 +280,13 @@ export class ScrollBox extends Container {
     return items[0];
   }
 
-  /**
-   * Removes an item from a scrollable list.
-   * @param {number} itemID - id of the item to remove.
-   */
   removeItem(itemID: number) {
     this.list.removeItem(itemID);
     this.proximityStatusCache.splice(itemID, 1);
     this.resize();
   }
 
-  /**
-   * Checks if the item is visible or scrolled out of the visible part of the view.* Adds an item to a scrollable list.
-   * @param {Container} item - item to check.
-   * @param padding - proximity padding to consider the item visible.
-   */
+  /** `padding` widens the visible area, for proximity checks. */
   isItemVisible(item: Container, padding = 0): boolean {
     const isVertical = this.options.type === 'vertical' || !this.options.type;
     let isVisible = false;
@@ -393,18 +309,10 @@ export class ScrollBox extends Container {
     return isVisible;
   }
 
-  /**
-   * Returns all inner items in a list.
-   * @returns {Array<Container> | Array} - list of items.
-   */
   get items(): Container[] {
     return this.list?.children ?? [];
   }
 
-  /**
-   * Set ScrollBox background.
-   * @param {number | string} background - background color or texture.
-   */
   setBackground(background?: ColorSource) {
     if (this.background) {
       this.removeChild(this.background);
@@ -443,7 +351,7 @@ export class ScrollBox extends Container {
 
     this.on('pointerdown', (e: FederatedPointerEvent) => {
       if (this.options.input?.blocked) return;
-      // Prevent native touch event from propagating to parent iframe/sheet
+      // Keep the native touch from reaching a parent iframe or sheet.
       (e.nativeEvent as Event)?.preventDefault?.();
       (e.nativeEvent as Event)?.stopPropagation?.();
 
@@ -497,7 +405,7 @@ export class ScrollBox extends Container {
       if (this.disableScroll) return;
       if (!this.isDragging) return;
 
-      // Prevent native touch event from propagating to parent iframe/sheet
+      // Keep the native touch from reaching a parent iframe or sheet.
       (e.nativeEvent as Event)?.preventDefault?.();
       (e.nativeEvent as Event)?.stopPropagation?.();
 
@@ -546,7 +454,6 @@ export class ScrollBox extends Container {
       this._trackpad.pointerUp(this.dragEndTouchPoint);
       this.restoreItemsInteractivity();
 
-      // If a drag happened, prevent click event on the item
       if (dragHappened) {
         this.lastDragTime = Date.now();
         this.suppressClick = true;
@@ -554,7 +461,7 @@ export class ScrollBox extends Container {
 
       this.pressedChild = null;
 
-      // Reset suppressClick after a short delay to allow pointertap to be suppressed
+      // Delayed so the pointertap that follows is still suppressed.
       setTimeout(() => {
         this.suppressClick = false;
       }, 200);
@@ -582,10 +489,6 @@ export class ScrollBox extends Container {
     return this.list.width + this.list.leftPadding + this.list.rightPadding;
   }
 
-  /**
-   * Controls item positions and visibility.
-   * @param force
-   */
   resize(force = false): void {
     if (!this.hasBounds) return;
 
@@ -617,7 +520,7 @@ export class ScrollBox extends Container {
         .roundRect(0, 0, this.__width, this.__height, (this.options.radius ?? 0) | 0)
         .fill({
           color: color ?? 0x000000,
-          alpha: color ? 1 : 0.0000001, // if color is not set, set alpha to 0 to be able to drag by click on bg
+          alpha: color ? 1 : 0.0000001, // near-zero, not 0, so the background still takes drags
         });
 
       if (this.options.type === 'horizontal') {
@@ -648,8 +551,7 @@ export class ScrollBox extends Container {
     if (this._dimensionChanged) {
       this.list.arrangeChildren();
 
-      // Since the scrolling adjustment can happen due to the resize,
-      // we shouldn't update the visible items immediately.
+      // A resize can shift the scroll, so visible items update later.
       this.stopRenderHiddenItems();
 
       this._dimensionChanged = false;
@@ -702,7 +604,6 @@ export class ScrollBox extends Container {
     this.stopRenderHiddenItems();
   }
 
-  /** Makes it scroll down to the last element. */
   scrollBottom() {
     if (!this.interactive) {
       this.scrollTop();
@@ -711,7 +612,6 @@ export class ScrollBox extends Container {
     }
   }
 
-  /** Makes it scroll up to the first element. */
   scrollTop() {
     this.renderAllItems();
 
@@ -756,10 +656,6 @@ export class ScrollBox extends Container {
     });
   }
 
-  /**
-   * Scrolls to the element with the given ID.
-   * @param elementID
-   */
   scrollTo(elementID: number) {
     if (!this.interactive) {
       return;
@@ -784,12 +680,6 @@ export class ScrollBox extends Container {
     this.stopRenderHiddenItems();
   }
 
-  /**
-   * Scrolls to the given position.
-   * @param position - x and y position object.
-   * @param position.x - x position.
-   * @param position.y - y position.
-   */
   scrollToPosition({ x, y }: Partial<PointData>) {
     if (x === undefined && y === undefined) return;
     this.renderAllItems();
@@ -798,7 +688,6 @@ export class ScrollBox extends Container {
     this.stopRenderHiddenItems();
   }
 
-  /** Gets component height. */
   override get height(): number {
     return this.__height;
   }
@@ -810,7 +699,6 @@ export class ScrollBox extends Container {
     this.scrollTop();
   }
 
-  /** Gets component width. */
   override get width(): number {
     return this.__width;
   }
@@ -845,22 +733,20 @@ export class ScrollBox extends Container {
     return out;
   }
 
-  /** Gets the current raw scroll position on the x-axis (Negated Value). */
+  /** Raw scroll position, negated. */
   get scrollX(): number {
     return this._trackpad.xAxis.value;
   }
 
-  /** Sets the current raw scroll position on the x-axis (Negated Value). */
   set scrollX(value: number) {
     this._trackpad.xAxis.value = value;
   }
 
-  /** Gets the current raw scroll position on the y-axis (Negated Value). */
+  /** Raw scroll position, negated. */
   get scrollY(): number {
     return this._trackpad.yAxis.value;
   }
 
-  /** Sets the current raw scroll position on the y-axis (Negated Value). */
   set scrollY(value: number) {
     this._trackpad.yAxis.value = value;
   }
@@ -899,11 +785,6 @@ export class ScrollBox extends Container {
     }
   }
 
-  /**
-   * Destroys the component.
-   * @param {boolean | DestroyOptions} [options] - Options parameter.
-   * A boolean will act as if all options have been set to that value
-   */
   override destroy(options?: DestroyOptions | boolean) {
     this.unsubscribeInput?.();
     this.unsubscribeInput = undefined;
@@ -929,7 +810,7 @@ export class ScrollBox extends Container {
     super.destroy(options);
   }
 
-  /** Ends a drag in progress as if the pointer had been released outside (the stage blocked: the real release may never arrive). */
+  /** Ends a drag when the stage blocks: the real release may never arrive. */
   public cancelDrag(): void {
     if (!this.isDragging) return;
     this.isDragging = 0;
@@ -957,13 +838,12 @@ export class ScrollBox extends Container {
       item.eventMode = 'auto';
     }
 
-    // need to disable click for all children too
     if (item instanceof Container && item.children) {
       item.children.forEach((child) => this.revertClick(child));
     }
   }
 
-  /** True while the strip is being dragged or is still coasting after a fling. */
+  /** True while dragged or still coasting after a fling. */
   get isMoving(): boolean {
     if (!this._trackpad) return false;
     return (

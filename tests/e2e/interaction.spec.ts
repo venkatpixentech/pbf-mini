@@ -1,8 +1,5 @@
-// Interaction inside a Pixi scene, in a real browser (display harness stage T, npm run build:harness then npm run test:e2e):
-// mouse and touch taps reported to React as typed events, tap versus drag, presses by pointer id, pointercancel, release
-// outside, disabling, pause / hidden tab / context loss mid-press, multi-touch, hit areas (padding, minimum target, gap
-// splitting), rebinding, removal and destruction, the keyboard-accessible React twin, and listener cleanup.
-// Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Pixi scene interaction in a real browser (display harness stage T): taps, drags, multi-touch, hit areas,
+// interruptions mid-press, rebinding, the keyboard twin and listener cleanup.
 import { type CDPSession, type Page, test } from '@playwright/test';
 
 import { expect, watch } from './helpers';
@@ -13,7 +10,7 @@ const real = (messages: string[]) => messages.filter((m) => !/GPU stall|ReadPixe
 async function open(page: Page, size = { width: 800, height: 1000 }) {
   await page.setViewportSize(size);
   await page.addInitScript(() => {
-    // net addEventListener minus removeEventListener on the window, the document and canvases, by event type
+    // net listener count per event type on window, document and canvases
     const counts: Record<string, number> = {};
     const wrap = (name: 'addEventListener' | 'removeEventListener', delta: number) => {
       const original = EventTarget.prototype[name];
@@ -157,7 +154,6 @@ test.describe('Interaction (mouse)', () => {
   }) => {
     await open(page);
     const { x, y } = await at(page, 'pad');
-    // paused
     await page.mouse.move(x, y);
     await page.mouse.down();
     await click(page, 'pause-T');

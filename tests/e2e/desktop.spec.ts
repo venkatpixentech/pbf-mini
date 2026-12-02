@@ -1,8 +1,5 @@
-// Laptop and desktop layout (styles.css "wide tier", each game's wide block): with mouse and keyboard input, every game
-// fills the whole window (no side gaps, unless a host sets --pbf-desktop-max), puts the header across the top, the stage on the left and the controls
-// beside it, keeps its primary actions on screen through a round, keeps dialogs readable, and keeps the round and the
-// player's choices when the window moves between the wide and the compact layout. A narrow operator iframe in a
-// desktop browser keeps the compact layout (the layout follows the game frame, not the window).
+// Laptop and desktop layout (the wide tier): every game fills the window, keeps actions and dialogs on screen, and keeps
+// its state across wide/compact switches. The layout follows the game frame, so a narrow iframe stays compact.
 import { type Browser, type Page, test } from '@playwright/test';
 
 import { dismissIntro, expect, GAMES, type GameId, openGame, watch } from './helpers';

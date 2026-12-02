@@ -1,11 +1,5 @@
-// PixDynamicSprite: adapted from the legacy framework's corelib/pixiwrapper/PixDynamicSprite.ts. Same members
-// (showImage, updateImage, cleanUpGPU, getWidth, getHeight, the IMAGE_LOADED event, the bounding rectangle with `isForced`); changed, and why:
-//  - Loading: each URL is a lease on the shared asset registry machinery (AssetRegistry.ts, key = URL), so two sprites showing the same
-//    image share one request and the last release unloads it. The legacy sprite called Assets.load directly and kept the texture for good.
-//  - Stale results: a URL change or destroy while an image is loading is ignored when it arrives (the lease is released, nothing is drawn).
-//  - Safety: only http(s) image URLs from the page origin or a configured allowlist are requested (PixDynamicSpriteStep.ts).
-//  - Failure: a failed or refused image shows the fallback (nothing, or a texture you pass) and calls `onFailed`; no global event bus.
-//  - Gone: the global protect registries, the loader sprite, the CORS-retry callback and the BaseView parent.
+// A sprite showing a remote image, shared and released per URL. Adapted from the legacy PixDynamicSprite.ts.
+// Only http(s) URLs from the page origin or an allowlist are requested.
 import { Container, Sprite, Texture, Assets } from 'pixi.js';
 
 import { type AssetBackend, type AssetLease, createAssetRegistry } from '../AssetRegistry';
@@ -13,7 +7,6 @@ import { checkImageUrl, imageSizeInRect, type RectFit } from './PixDynamicSprite
 
 type RemoteImage = { url: string };
 
-/** Remote images share one registry, so one URL shown by two sprites is one request. */
 const backend: AssetBackend<RemoteImage> = {
   async load({ url }) {
     if (!Assets.resolver.hasKey(url)) Assets.add({ alias: url, src: url });
@@ -30,13 +23,12 @@ const registry = createAssetRegistry<RemoteImage>(backend, {
   label: 'Remote image',
 });
 
-/** Reference counts and load state per URL, for tests. */
+/** For tests. */
 export const remoteImageStats = () => registry.stats();
 
 export type DynamicSpriteOptions = {
-  /** Origins other than the page's that images may come from. */
+  /** Origins besides the page's own. */
   allowedOrigins?: string[];
-  /** The rectangle an image is fitted into. */
   boundingRect?: RectFit;
   /** Shown while loading and when an image fails or is refused. */
   fallback?: Texture;
@@ -50,7 +42,7 @@ export class PixDynamicSprite extends Container {
   private readonly image = new Sprite(Texture.EMPTY);
   private lease: AssetLease | null = null;
   private url = '';
-  /** Bumped by every showImage, updateImage and destroy: a result that arrives for an older value is ignored. */
+  /** Bumped on every change, so a stale load result is ignored. */
   private token = 0;
   private options: DynamicSpriteOptions;
 
@@ -62,7 +54,7 @@ export class PixDynamicSprite extends Container {
     this.showFallback();
   }
 
-  /** The URL currently shown or loading ('' when none). */
+  /** '' when none. */
   get currentUrl(): string {
     return this.url;
   }
@@ -72,7 +64,7 @@ export class PixDynamicSprite extends Container {
     if (this.lease && this.image.texture !== Texture.EMPTY && this.image.texture !== this.options.fallback) this.fit();
   }
 
-  /** Shows an image from a URL (the legacy showImage). Returns false when the URL is refused. */
+  /** Returns false when the URL is refused. */
   public showImage(image: string): boolean {
     const verdict = checkImageUrl(image, document.baseURI, this.options.allowedOrigins);
     this.token++;
@@ -90,7 +82,7 @@ export class PixDynamicSprite extends Container {
     this.lease = lease;
     lease.ready.then(
       () => {
-        if (mine !== this.token || this.destroyed) return; // the URL changed or the sprite is gone: nothing to draw
+        if (mine !== this.token || this.destroyed) return; // stale: URL changed or sprite gone
         this.image.texture = Assets.get<Texture>(verdict.url) ?? Texture.EMPTY;
         this.fit();
         this.emit(PixDynamicSprite.IMAGE_LOADED, this);
@@ -105,12 +97,12 @@ export class PixDynamicSprite extends Container {
     return true;
   }
 
-  /** Same as showImage (the legacy updateImage swapped the texture for another image). */
+  /** Legacy alias of showImage. */
   public updateImage(image: string): boolean {
     return this.showImage(image);
   }
 
-  /** Gives the image back (the legacy cleanUpGPU unloaded it). The sprite shows its fallback afterwards. */
+  /** Releases the image and shows the fallback. */
   public cleanUpGPU(): void {
     this.token++;
     this.url = '';
@@ -130,7 +122,7 @@ export class PixDynamicSprite extends Container {
     if (this.destroyed) return;
     this.token++;
     this.dropLease();
-    // The shared texture belongs to the asset registry, never to this sprite, so it is never destroyed here.
+    // The shared texture belongs to the asset registry.
     super.destroy({ children: true, texture: false, textureSource: false });
   }
 

@@ -1,8 +1,5 @@
-// Audio in a real browser, through the audio harness (DOM only; npm run build:harness then npm run test:e2e): lazy loading,
-// first-gesture unlock (and retry after a failed resume), measured playback (retrigger, overlap, ambient, loop, fades, stop),
-// React controls (mute, volume, groups) with persistence and blocked storage, hidden tab, failed loads, format choice, and
-// cleanup. Chrome runs with the autoplay policy a visitor has: a page can play sound only after a gesture. Playback is measured
-// with an AnalyserNode on the output, not assumed. Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Audio in a real browser via the audio harness: gesture unlock, playback, React controls, persistence and cleanup.
+// Playback is measured with an AnalyserNode on the output, not assumed.
 import { type Page, test } from '@playwright/test';
 
 import { expect, watch } from './helpers';
@@ -30,7 +27,7 @@ function watchScripts(page: Page) {
       .map((s) => new URL(s.url).pathname);
 }
 
-/** Counters installed before the page runs: audio contexts created and closed, net listeners, a resume that fails N times. */
+/** Counters installed before the page runs: contexts, net listeners, and a resume that fails N times. */
 const instrument = (page: Page, extra?: () => void) =>
   page.addInitScript(() => {
     const w = window as any;
@@ -38,8 +35,8 @@ const instrument = (page: Page, extra?: () => void) =>
     let created = 0;
     let closed = 0;
     w.__ac = { created: () => created, closed: () => closed };
-    // Chrome under automation lets every page play sound, so the browser's autoplay policy is modelled here: a context made before
-    // any gesture is suspended and cannot resume until one has happened (the first gesture is seen before the page's own handlers).
+    // Automated Chrome lets every page play sound, so model the real autoplay policy: a context made before
+    // any gesture stays suspended until one happens.
     let activated = false;
     for (const t of ['pointerdown', 'keydown', 'touchend'])
       window.addEventListener(t, () => (activated = true), { capture: true });
@@ -106,7 +103,7 @@ async function ready(page: Page, buffers = 4) {
 }
 const stats = (page: Page) => page.evaluate(() => (window as any).__audio.sound.service.stats());
 const peak = (page: Page, ms = 300) => page.evaluate((m) => (window as any).__audio.peak(m) as Promise<number>, ms);
-/** Waits for the analyser to reach silence (a fade may still be running), then reports it: no fixed sleep to outrun a slow machine. */
+/** Polls the analyser until silence, rather than a fixed sleep that a slow machine could outrun. */
 const untilSilent = (page: Page, why: string) =>
   expect.poll(() => peak(page, 150), { message: why, timeout: 5000, intervals: [50] }).toBeLessThanOrEqual(SILENT);
 /** Waits for the analyser to rise above `min` (a fade in or a recovery) and returns the peak. */

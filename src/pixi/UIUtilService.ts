@@ -1,15 +1,5 @@
-// UIUtilService: adapted from the legacy framework's corelib/utils/UIUtilService.ts, trimmed to what
-// objects drawn inside a canvas need: textures, sprites, text (translated, shrunk to a width or line count, per-language size),
-// bitmap text, animation frame lists and shapes. Same names and the same config fields as the legacy helpers.
-// Not carried, and why:
-//  - the element factory (`getElement`): buildView.ts builds elements from typed configs now;
-//  - the layout engine (alignHorizontal, scaleElement, doFullScreen, ...): layout.ts replaces it (portrait-only, rewrote its config);
-//  - buttons, tabs, toggles, dual images, dynamic sprites, Spine, gif, tween helpers, global registries (textHolder and
-//    friends): Phases 1, 2, 4 and 7, or stage-owned teardown;
-//  - ContentProxy / Util.getContentV2: text goes through core/translations `translate`, shared with React; font families are used as
-//    written in the config (the legacy FontFaces lookup is gone).
-// Changed for Pixi 8: the missing-texture check (an unknown alias is not Texture.EMPTY), getArc and the border helpers
-// (the legacy ones used lineStyle/beginFill/endFill and ignored the border width).
+// Canvas helpers: textures, sprites, text fitting, frames, shapes and interaction binding.
+// Adapted from the legacy corelib/utils/UIUtilService.ts; layout moved to layout.ts, element building to buildView.ts.
 import {
   Assets,
   CanvasTextMetrics,
@@ -60,21 +50,15 @@ export type TextConfigData = {
   resolution?: number;
 };
 
-/** What bindInteractions returns: add, remove, enable and re-measure interactive objects, and let go of all of them. */
 export type InteractionBinding = {
-  /** Makes an object tappable under a target name. A target that already exists is replaced (its press is cancelled). */
+  /** Re-adding an existing target replaces it and cancels its press. */
   add(target: string, object: Container, config?: Partial<InteractionConfig>): void;
-  /** Stops a target: its press is cancelled (reason removed) and the object is no longer interactive. */
   remove(target: string): void;
   setEnabled(target: string, enabled: boolean): void;
-  /**
-   * Ends the press of one pointer with a `cancel`. A scroll view calls it (reason `claimed`) when a drag becomes a scroll, so the same gesture
-   * can never also select the object it started on.
-   */
+  /** A scroll view calls this when a drag becomes a scroll, so the gesture never also selects. */
   cancelPointer(pointerId: number, reason?: CancelReason): void;
-  /** Re-measures every hit area. Call it from the scene's resize(), and after moving or scaling bound objects. */
+  /** Call from the scene's resize() and after moving or scaling bound objects. */
   refresh(): void;
-  /** Removes every handler. Presses in progress are cancelled with reason removed. */
   dispose(): void;
   targets(): string[];
 };
@@ -95,7 +79,7 @@ const bindings = new WeakMap<Container, InteractionBinding>();
 class UIUtilService {
   // ---- textures and sprites ----
 
-  /** The texture of an alias or a spritesheet frame. A missing one warns once and returns Texture.EMPTY (nothing drawn). */
+  /** A missing texture warns once and returns Texture.EMPTY. */
   public getTexture(name: string): Texture {
     if (!name) return Texture.EMPTY;
     if (!Assets.cache.has(name)) {
@@ -116,9 +100,7 @@ class UIUtilService {
     return new PixSprite(texture);
   }
 
-  // ---- interaction: the legacy names, on Pixi 8 pointer events ----
-  // The legacy helpers paired touch and mouse events and used `interactive`/`buttonMode` (no-ops in Pixi 8). Pointer events
-  // cover mouse, touch and pen in one, and each add method returns the unsubscribe.
+  // ---- interaction: legacy names on Pixi 8 pointer events; each add method returns the unsubscribe ----
 
   public setClickable(obj: Container, flag: boolean): void {
     obj.eventMode = flag ? 'static' : 'none';
@@ -129,7 +111,7 @@ class UIUtilService {
     obj.cursor = flag ? 'pointer' : 'default';
   }
 
-  /** Swallows pointer input for everything below (a modal backdrop): the element is hit, its children are not. */
+  /** Modal backdrop: swallows input for everything below it. */
   public setModalState(element: Container): void {
     element.eventMode = 'static';
     element.interactiveChildren = false;
@@ -149,7 +131,7 @@ class UIUtilService {
     return () => void obj.off(event, callback, context);
   }
 
-  /** Release over the object (the legacy touchend and mouseup). */
+  /** Release over the object. */
   public addInteraction(obj: Container, callback: (e: FederatedPointerEvent) => void, context?: unknown) {
     return this.addUpInteraction(obj, callback, context);
   }
@@ -179,17 +161,8 @@ class UIUtilService {
   }
 
   /**
-   * Makes the elements with an `interactive` block tappable and reports what happens as typed events (SceneInteraction) for
-   * the scene to pass to React (`ctx.emit`). New in this framework: the legacy code wired handlers by hand.
-   *  - Targets are the `interactive.event` names, unique per binding; objects are found by their element `id` label.
-   *  - Presses are tracked by pointer id (InteractionStep.PressTracker): a tap is a press and release on the object that moved
-   *    at most 10 CSS pixels; touch gives no hover; release outside, pointercancel, disabling, removing and a blocked stage
-   *    (paused, hidden tab, lost context) each end a press with exactly one `cancel`. Stage teardown ends them silently.
-   *  - Hit areas are the object's bounds plus `hitPadding`, grown to at least `minTarget` CSS pixels, and two close objects
-   *    split the gap between them. They are clipped by the canvas itself. Call `refresh()` from the scene's resize().
-   *  - A destroyed object drops its binding. Binding a root again disposes the previous binding. The stage disposes the
-   *    binding on unmount even if the scene forgets.
-   * React stays the owner of the action: a canvas tap is only a second way to do something React also offers as a control.
+   * Makes elements with an `interactive` block tappable and reports typed events for the scene to pass to React.
+   * React owns the action: a canvas tap is only a second way to trigger a React control.
    */
   public bindInteractions(
     host: InteractionHost,
@@ -334,8 +307,7 @@ class UIUtilService {
       }
     };
 
-    // Pixi's event system does not turn the DOM `pointercancel` (a touch taken over by the system, for example a scroll or a
-    // gesture) into an event on the object, so the binding listens on the canvas itself and cancels that pointer's press.
+    // Pixi does not forward the DOM `pointercancel` to objects, so listen on the canvas.
     const canvas = host.app.canvas;
     const onPointerCancel = (e: PointerEvent) => {
       const target = tracker.cancelPointer(e.pointerId);
@@ -367,7 +339,7 @@ class UIUtilService {
       targets: () => [...entries.keys()],
     };
 
-    // silent: stage teardown, nothing is listening any more, so nothing is emitted
+    // silent: stage teardown, nothing is listening any more
     const finish = (silent: boolean) => {
       if (disposed) return;
       for (const target of [...entries.keys()]) removeEntry(target, silent);
@@ -421,10 +393,7 @@ class UIUtilService {
     return new PixBMPText({ text: label, style }, cloneData);
   }
 
-  /**
-   * Fits a text to a width and a line count: it goes back to `baseSize` and then shrinks a pixel at a time until it is at
-   * most `maxWidth` wide and wraps to at most `maxLines` lines. Run again after the text changes (a language switch).
-   */
+  /** Resets to `baseSize`, then shrinks to fit. Run again after the text changes (e.g. a language switch). */
   public fitText(txt: Text, fit: { baseSize: number; maxWidth?: number; maxLines?: number }): void {
     txt.style.fontSize = fit.baseSize;
     if (fit.maxWidth !== undefined) {
@@ -440,7 +409,7 @@ class UIUtilService {
     }
   }
 
-  /** Shrinks the font (and a line height given in the style) until the text wraps to at most `maxLines` lines. */
+  /** Also scales a line height given in the style. */
   public applyMaxLines(txt: PixText): void {
     const configData = txt.configData as TextConfigData | undefined;
     if (configData?.maxLines === undefined) return;
@@ -463,10 +432,7 @@ class UIUtilService {
 
   // ---- animation frames ----
 
-  /**
-   * Frame names for a numbered sequence: `prefix` + number (zero padded below `checkPoint`, 10 or 100) + `postfix`, from
-   * `start` to `end`, optionally every other frame (`skipFrame`) or backwards (`playReverse`, which stops before `end`).
-   */
+  /** Numbered frame names, zero padded below `checkPoint`; `playReverse` starts at `end - 1`. */
   public getAnimationFramesArray(obj: any): string[] {
     const arr: string[] = [];
     const checkPoint = obj.checkPoint === undefined ? 10 : obj.checkPoint;
@@ -489,7 +455,7 @@ class UIUtilService {
 
   public getAnimatedSprite(obj: any, configData: any): PixAnimatedSprite {
     const names: string[] = obj.image !== undefined ? [obj.image] : this.getAnimationFramesArray(obj);
-    // a frame that is not loaded is left out (the legacy code skipped frames without a texture frame too)
+    // unloaded frames are skipped, as in the legacy code
     const frames = names.filter((n) => Assets.cache.has(n)).map((n) => Texture.from(n));
     if (frames.length < names.length)
       warnOnce('view', `animation "${names[0]}": ${names.length - frames.length} frame(s) are not loaded`);
@@ -523,7 +489,7 @@ class UIUtilService {
     return new PixGraphics().roundRect(obj.x, obj.y, obj.width, obj.height, obj.radius).fill(obj.color);
   }
 
-  /** A linear gradient over `colors` (evenly spaced stops) from `start` to `end` (0..1 of the shape). */
+  /** `start` and `end` are 0..1 of the shape; stops are evenly spaced. */
   public getGradientRectangle(obj: {
     width: number;
     height: number;
@@ -552,7 +518,7 @@ class UIUtilService {
     return new PixGraphics().circle(0, 0, radius).fill(fill);
   }
 
-  /** A pie slice from `startAngle` to `endAngle` (radians) around the centre. Pixi 8 drawing calls. */
+  /** A pie slice; angles in radians. */
   public getArc(centerX: number, centerY: number, radius: number, startAngle: number, endAngle: number, fill: number) {
     return new PixGraphics()
       .moveTo(centerX, centerY)
@@ -565,7 +531,6 @@ class UIUtilService {
     return new PixGraphics().poly(points).fill(fill);
   }
 
-  /** A filled rectangle with a border of `borderWidth` (the legacy helper ignored the width). */
   public getBorderRectangle(
     width: number,
     height: number,
@@ -598,7 +563,7 @@ class UIUtilService {
   }
 }
 
-/** The elements (nested groups included) that carry an `interactive` block. */
+/** Includes nested groups. */
 function collectInteractive(elements: ElementConfig[]): Array<ElementConfig & { interactive: InteractionConfig }> {
   return elements.flatMap((e) => [
     ...(e.interactive ? [e as ElementConfig & { interactive: InteractionConfig }] : []),

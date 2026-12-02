@@ -1,5 +1,4 @@
-/* PBF theme: tokens from the Playbook Fusion design system (prototype bundles), fonts from PBF's own asset pack
-   (public/assets/common/fonts, registered by core/boot/fonts.ts). */
+/* PBF theme: tokens from the Playbook Fusion design system; fonts are registered by core/boot/fonts.ts. */
 :root {
   color-scheme: dark;
   /* palette */
@@ -206,8 +205,8 @@ body {
 body {
   background: #000;
 }
-/* Standalone pages fill the screen. An operator embedding the game in a sized element (not an iframe) sets
-   --pbf-host-height: 100% on :root (or the element) so the game sizes to that element instead. */
+/* An operator embedding the game in a sized element (not an iframe) sets --pbf-host-height: 100%
+   so the game sizes to that element instead of the screen. */
 .app-shell {
   position: relative;
   height: var(--pbf-host-height, 100dvh);
@@ -254,10 +253,8 @@ body {
     max-width: none;
   }
 }
-/* laptops and desktops: the frame fills the window (or the operator's element), with no side gaps. A host that wants
-   a narrower game sets --pbf-desktop-max (e.g. 1600px). GameLayout switches to its wide layout from the frame's own
-   size (below), so a small operator iframe in a desktop browser stays compact. Windows too small for the wide layout
-   keep the centred phone column above. */
+/* laptops and desktops: the frame fills the window; a host can cap it with --pbf-desktop-max (e.g. 1600px).
+   GameLayout picks its wide layout from the frame's own size, so a small iframe stays compact. */
 @media (min-width: 900px) and (min-height: 560px) {
   .app-frame,
   .boot-inline {
@@ -313,10 +310,7 @@ body {
 }
 
 /* ---------- game layout (core/ui/GameLayout) ----------
-   Playable unit = header + stage + controls, sized from the frame (container) height:
-     min(100% of the frame, max(--pbf-play-min, --pbf-play-share % of the frame)).
-   Info fills what is left and scrolls on its own; if the frame is too short for both, the whole layout scrolls
-   so info sits below a full-height playable unit. Games tune --pbf-play-min / --pbf-play-share. */
+   Playable unit (header, stage, controls) sized from the frame height; info fills the rest and scrolls on its own. */
 .pbf-layout {
   --pbf-play-min: 360px;
   --pbf-play-share: 50;
@@ -374,8 +368,7 @@ body {
   scrollbar-width: thin;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* rows keep their content height (a clipped child such as a one-line ticker would otherwise shrink to nothing
-     when the section is shorter than its content); the section scrolls instead */
+  /* rows keep their content height, or a clipped child (a one-line ticker) shrinks to nothing; the section scrolls */
   grid-auto-rows: max-content;
   align-content: start;
   gap: 10px;
@@ -408,8 +401,7 @@ body {
   padding: 3px 10px;
   font-size: 15px;
 }
-/* Small frames (narrow embeds, tiny windows), for every game: the header stays on one line (a long title is cut
-   with an ellipsis, the balance always shows) and the stake chips fit their row. Games add their own rules. */
+/* Small frames: the header stays on one line (title ellipsis, balance always shows) and the chips fit their row. */
 @container pbf-frame (max-width: 260px) {
   .pbf-play {
     padding: 4px 8px 6px;
@@ -447,9 +439,8 @@ body {
     display: none;
   }
 }
-/* landscape: stage left at full height, header + controls + scrolling info right */
-/* only when the frame can hold both columns (stage + the 260px controls column); narrower wide-and-short frames
-   keep the stacked layout, whose short-frame rules keep the stage visible */
+/* landscape: stage left, header, controls and info right; only when the frame fits both columns
+   (narrower frames keep the stacked layout) */
 @container pbf-frame (orientation: landscape) and (max-height: 540px) and (min-width: 560px) {
   .pbf-layout {
     display: grid;
@@ -488,15 +479,12 @@ body {
 }
 
 /* ---------- wide tier: laptops and desktops (frame at least 900 x 560) ----------
-   Full-width header; the stage takes the left column at full height; the right column holds the controls (never
-   scroll) above the info section (history, details), which scrolls on its own on shorter laptops. Games size their
-   stage and controls inside these slots; Pixi stages follow their slot (PixiStage observes its size). */
+   Full-width header, stage left at full height, controls above scrolling info on the right. */
 @container pbf-frame (min-width: 900px) and (min-height: 560px) {
   .pbf-layout {
     --pbf-side: clamp(320px, 30cqw, 420px);
-    /* The stage is at most this many times as wide as it is tall, so a very wide screen never turns the canvas into
-       a huge, mostly empty area. The width it does not take goes to the side column (controls and info), up to
-       45% of the frame. Laptops are unaffected: there the stage is already narrower than this. */
+    /* max stage width/height ratio, so a very wide screen does not get a huge empty canvas;
+       the spare width goes to the side column, up to 45% of the frame */
     --pbf-stage-ratio: 1.35;
     --pbf-gap-x: clamp(20px, 1.5cqw, 32px);
     --pbf-pad-x: clamp(24px, 2cqw, 48px);
@@ -553,7 +541,7 @@ body {
   }
 }
 
-/* ---------- shared motion: the live pill, rise-in and count pop (game-specific keyframes live in each game's CSS) ---------- */
+/* ---------- shared motion (game-specific keyframes live in each game's CSS) ---------- */
 @keyframes pbfLive {
   0%,
   100% {
@@ -633,7 +621,7 @@ body {
   transform-origin: left;
   transition: transform 0.3s var(--ease-standard);
 }
-/* the loader takes over from the inline HTML loader (index.html): no entrance animation, so it does not fade in */
+/* no entrance animation: it takes over seamlessly from the inline HTML loader */
 .boot[aria-busy='true'] {
   animation: none;
 }
@@ -650,8 +638,7 @@ body {
   text-decoration: none;
 }
 
-/* Micro height, any width (wide-and-short embeds as well as 200 x 200): the same one-line header as the narrow
-   frames, so the stage gets the height back. */
+/* Micro height, any width: the same one-line header as narrow frames, so the stage gets the height back. */
 @container pbf-frame (max-height: 260px) {
   .pbf-play {
     padding: 4px 8px 6px;
@@ -677,9 +664,8 @@ body {
   }
 }
 
-/* ---------- shared micro tier (frame 260px tall or less, e.g. 200 x 200) ----------
-   One set of sizes for every game: a game's micro rules use these tokens instead of their own numbers, and decide
-   which actions stay visible and which details sit behind a button. */
+/* ---------- shared micro tier (frame 260px tall or less) ----------
+   Games' micro rules use these tokens instead of their own numbers. */
 @container pbf-frame (max-height: 260px) {
   .pbf-layout {
     --pbf-micro-gap: 3px;

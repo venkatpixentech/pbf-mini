@@ -1,9 +1,5 @@
-// The game-level Pixi configuration (the equivalent of the old framework's GameConfig, AssetConfig and
-// SoundLoadConfig, gathered into one typed object per game): the game's scenes and index.ts read it, so a new
-// game declares what it needs here and the shared core does the rest. Later phases add sections to this type
-// (design size, spine, sounds, host); a game that does not use one leaves it out.
-// A game writes its object as `{ ... } satisfies PixiGameConfig` in pixi/config/game.config.ts.
-// Plain TypeScript with no Pixi import, so it can be checked in Node.
+// One typed Pixi config per game, written as `{ ... } satisfies PixiGameConfig` in pixi/config/game.config.ts.
+// Replaces the legacy GameConfig, AssetConfig and SoundLoadConfig; no Pixi import so it runs in Node.
 import { type BurstConfig, validateBurst } from './wrapper/PixParticleStep.ts';
 import { type SoundGameConfig, validateSoundConfig } from '../core/audio/SoundConfig.ts';
 import type { StageAsset } from './scene.ts';
@@ -20,23 +16,23 @@ import {
 } from './viewConfig.ts';
 
 export type PixiGameConfig = {
-  /** Assets the first screen needs; the game's index.ts passes this to defineGame as `preload`. */
+  /** Passed to defineGame as `preload`. */
   preload: StageAsset[];
-  /** Named particle effects a scene may start with startBurst. */
+  /** Started with startBurst. */
   effects?: Record<string, BurstConfig>;
-  /** Assets a stage loads on mount (PixiStage `assets`): images, atlases, sequences, fonts and bitmap fonts. */
+  /** PixiStage `assets`. */
   assets?: AssetDef[];
-  /** Named groups a scene loads and releases together (AssetLoader.initAssets, then acquireBundles). */
+  /** AssetLoader.initAssets, then acquireBundles. */
   bundles?: AssetBundleDef[];
-  /** Spine assets (PixiStage `spine`) and the views a scene builds from them with PixSpine.create. */
+  /** PixiStage `spine`, plus views for PixSpine.create. */
   spine?: { assets: SpineAssetDef[]; views: Record<string, SpineViewConfig> };
-  /** Sounds the screen plays (core/audio, loaded lazily by `useSound`). Not Pixi-specific: a DOM game declares the same object. */
+  /** Loaded lazily by `useSound`; not Pixi-specific. */
   sounds?: SoundGameConfig;
-  /** The size scenes lay out in; a scene applies layout.stageFit(design, size, fit) on every resize. */
+  /** Scenes apply layout.stageFit on every resize. */
   design?: { width: number; height: number; fit?: Fit };
 };
 
-/** Throws for a config that can never work (called by each game's config.check.ts). */
+/** Called by each game's config.check.ts. */
 export function validatePixiConfig(c: PixiGameConfig, where = 'pixiConfig'): void {
   const seen = new Set<string>();
   for (const a of c.preload) {

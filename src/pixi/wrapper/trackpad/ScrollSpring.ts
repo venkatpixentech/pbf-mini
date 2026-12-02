@@ -1,4 +1,4 @@
-// ScrollSpring: adapted from the legacy framework's corelib/pixiwrapper/ScrollSpring.ts. Unchanged physics; fields initialised.
+// Eases a scroll axis back into range. Adapted from the legacy corelib/pixiwrapper/ScrollSpring.ts.
 import { Spring } from './Spring';
 
 export default class ScrollSpring {
@@ -37,39 +37,14 @@ export default class ScrollSpring {
   }
 
   update(): number {
-    // if (this._correctSpeed) {
-    //   this._speed *= 0.6;
-
-    //   if (Math.abs(this._speed) < 2) {
-    //     this._correctSpeed = false;
-    //   }
-
-    //   this._pos += this._speed;
-
-    //   this._spring.x = this._pos;
-    // } else {
-    //   const diff = this.to - this._pos;
-
-    //   if (Math.abs(diff) < 0.05) {
-    //     this._pos = this.to;
-    //     this.done = true;
-    //   } else {
-    //     this._spring.tx = this.to;
-    //     this._spring.update();
-    //     this._pos = this._spring.x;
-    //   }
-    // }
-
-    // return this._pos;
-
     const diff = this.to - this._pos;
 
     if (Math.abs(diff) < 0.05) {
       this._pos = this.to;
       this.done = true;
     } else {
-      // Instead of using Spring, move towards the target position in a simple way
-      this._pos += diff * 0.2; // Adjust the multiplier to control easing speed
+      // Simple easing instead of the Spring; the multiplier sets the speed.
+      this._pos += diff * 0.2;
     }
 
     return this._pos;

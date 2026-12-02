@@ -4,11 +4,7 @@ import type { Vars } from 'core/translations';
 
 import type { StageError } from 'pixi/PixiStage';
 
-/**
- * The `onError` and `onRecovered` props of a PixiStage, shared by every Pixi screen: a failure shows the shared
- * "display error" message (a translation key, so it follows a language switch) and recovery clears it.
- * `setMessage` is the one from `useApiMessage`.
- */
+/** Shared PixiStage `onError`/`onRecovered`: shows the display error message, cleared on recovery. */
 export function useStageStatus(setMessage: (text: string | null, vars?: Vars) => void) {
   const onError = useCallback((e: StageError) => setMessage('displayError', { kind: e.kind }), [setMessage]);
   const onRecovered = useCallback(() => setMessage(null), [setMessage]);

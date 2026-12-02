@@ -1,20 +1,5 @@
-// SoundServiceProxy: adapted from the legacy framework's corelib/sound/SoundServiceProxy.ts. Same
-// names and behaviour (loadSounds, playSound, stopSound, sfxState, ambientState, muteAllSounds, unmuteAllSounds, checkToMute,
-// checkToUnmute, resumeAmbientSound; sound effects and exclusive ambient tracks; retrigger stops the old instance; fades; per-language
-// files) on Web Audio instead of Howler. What changed, and why:
-//  - Lazy and renderer-independent: nothing here imports Pixi, and a screen loads this module with import() only when it
-//    needs sound, so no game's boot downloads it. The AudioContext is created the first time it is needed.
-//  - One service per mounted screen (createSoundService), disposed with it: it stops every source, removes every listener,
-//    closes the context and drops the buffers. The legacy one was a global that lived forever.
-//  - First-gesture unlock: the context starts suspended in a browser. `unlockOn` resumes it on the first pointer or key gesture
-//    and removes its listeners only after the resume succeeds, so a failed resume is retried by the next gesture. Plays asked for before
-//    that are dropped, except a looping ambient track, which starts at unlock.
-//  - Mute is the master gain at zero (the context keeps running); the volume and the sound-effect and ambient groups are gains too,
-//    with a short ramp. The legacy isSoundOn flag, which was never set and muted the first play, is gone.
-//  - Settings are the user's: kept in React state through `subscribe` / `getSnapshot`, saved to storage when it is available, and
-//    working for the session when it is not.
-//  - Failure never reaches the game: a file that cannot be loaded or decoded warns once and is silent. A missing file is retried once.
-//  - Gone: Howler, the global event bus (the screen calls SoundManager.handle), the WrapperProxy language and the isConnected gate.
+// Adapted from the legacy corelib/sound/SoundServiceProxy.ts, on Web Audio instead of Howler.
+// Loaded lazily with import(); one service per mounted screen, and a failed load stays silent instead of throwing into the game.
 import { assetUrl } from 'core/boot/assetUrl';
 import { runQueue } from 'core/boot/loadQueue';
 import { getLanguage } from 'core/translations';
@@ -36,7 +21,7 @@ import {
 export type SoundHandle = { stop(fadeMs?: number): void };
 
 export type SoundSnapshot = AudioPrefs & {
-  /** True once the browser lets this page play sound (a gesture has resumed the context). */
+  /** True once a gesture has resumed the context. */
   unlocked: boolean;
   state: AudioContextState | 'none';
 };
@@ -44,7 +29,7 @@ export type SoundSnapshot = AudioPrefs & {
 export type SoundServiceOptions = {
   /** Relative to the assets root, ending in a slash (SoundGameConfig.soundPath). */
   soundPath: string;
-  /** Where settings are saved. Omit to keep them for the session only. */
+  /** Omit to keep settings for the session only. */
   storageKey?: string;
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
   language?: () => string;
@@ -54,7 +39,7 @@ export type SoundServiceOptions = {
 
 type Instance = { entry: SoundEntry; source: AudioBufferSourceNode; gain: GainNode; stopping: boolean };
 
-/** Per attempt; a missing file is tried once more before it is given up. */
+/** Per attempt; a missing file is retried once. */
 const LOAD_TIMEOUT_MS = 15_000;
 const RAMP_S = 0.02;
 
@@ -177,7 +162,7 @@ export class SoundServiceProxy {
     this.setMuted(false);
   }
 
-  /** The legacy focus-lost mute: pause the context (a user's own mute is not touched). */
+  /** Legacy focus-lost mute: pauses the context without touching the user's own mute. */
   public checkToMute(): void {
     if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
   }
@@ -236,10 +221,7 @@ export class SoundServiceProxy {
     this.unlockOff = undefined;
   }
 
-  /**
-   * Resumes the audio context on the first gesture. The listeners stay until a resume has really succeeded, so a failed resume is
-   * retried by the next gesture. Returns a function that removes them early.
-   */
+  /** Resumes the context on the first gesture; listeners stay until a resume succeeds, so a failed one is retried. */
   public unlockOn(target: Window | Document | HTMLElement = window): () => void {
     const ctx = this.ensureContext();
     if (!ctx || this.unlocked || this.unlockOff) return () => this.removeUnlockListeners();
@@ -279,10 +261,7 @@ export class SoundServiceProxy {
     return entry.name;
   }
 
-  /**
-   * Loads and decodes the sounds (each file gets a timeout and one retry). Resolves when all are ready; rejects, after trying
-   * them all, if any could not be loaded: a screen that does not wait for it simply has silence for those sounds.
-   */
+  /** Rejects after trying every file if any failed; a screen that does not await it just gets silence for those. */
   public async loadSounds(
     list: SoundEntry[],
     options: { onProgress?: (done: number, total: number) => void } = {},
@@ -412,7 +391,7 @@ export class SoundServiceProxy {
     }
   }
 
-  /** Stops every instance of a sound (with its fade-out unless `fadeMs` is given). */
+  /** Uses the entry's fade-out unless `fadeMs` is given. */
   public stopSound(entryOrName: SoundEntry | string, fadeMs?: number): void {
     const entry = this.entryOf(entryOrName);
     const name = entry?.name ?? (typeof entryOrName === 'string' ? entryOrName : entryOrName.name);
@@ -431,7 +410,7 @@ export class SoundServiceProxy {
 
   // ---- for tests and diagnostics ----
 
-  /** An analyser on the output, to measure what is playing. Created the first time it is asked for. */
+  /** Created lazily, so normal playback has no analyser in the graph. */
   public getAnalyser(): AnalyserNode | undefined {
     if (!this.ctx || !this.master) return undefined;
     if (!this.analyser) {
@@ -458,7 +437,7 @@ export class SoundServiceProxy {
 
   // ---- teardown ----
 
-  /** Stops every sound, removes every listener, closes the context and drops the buffers. Safe to call more than once. */
+  /** Safe to call more than once. */
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;

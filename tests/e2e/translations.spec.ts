@@ -1,6 +1,4 @@
-// Translations (docs/08-TRANSLATIONS.md): language from the launch parameter, English fallback, live switching
-// without a reload, React text and Pixi text from the same source. The test language is the pseudo-language `xx`
-// (generated from English, text in square brackets); no real translation exists yet.
+// Translations: launch language, English fallback, live switching, React and Pixi text from one source.
 import { test } from '@playwright/test';
 
 import { dismissIntro, expect, openGame, watch } from './helpers';
@@ -40,9 +38,8 @@ test('English by default; unsupported languages fall back to English', async ({ 
   expect(seen.messages).toEqual([]);
 });
 
-// The pseudo-language `xx` is a development tool: a production build (what these tests run against) must
-// ignore it, from the query string and from the hash, at launch and live. Its behaviour (React and Pixi text,
-// live switching) is covered in development by the dev-server check and by translations.check.ts.
+// The pseudo-language `xx` is dev only, so a production build must ignore it everywhere.
+// Its behaviour is covered by the dev-server check and translations.check.ts.
 test('the pseudo test language cannot be activated in a production build (query, hash, live switch)', async ({
   page,
 }) => {

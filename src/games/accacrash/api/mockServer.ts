@@ -1,9 +1,5 @@
-// MOCK BACKEND for Acca Crash. Stands in for the real server until its contract exists (Q1).
-// It owns the crash point, goal boosts, auto and manual cash-outs and the balance; the UI only renders replies.
-// The server also owns the round timeline: it opens and closes betting, starts the run and ends it by its
-// own clock. The client only displays countdowns and polls the state; it never starts or settles a round.
-// Multiplier: m(t) = e^(GROWTH * t) + boosts so far. Crash point M: P(M >= x) = RTP / x (standard crash curve).
-// Boosts only change WHEN the run reaches M, never M itself, so they do not change the return.
+// MOCK: replace with the real Acca Crash backend once its contract exists (Q1). The server owns every outcome.
+// m(t) = e^(GROWTH * t) + boosts; P(M >= x) = RTP / x. Boosts change when M is hit, never M, so RTP holds.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 import { createMockServerClock, type MockServerClock } from '../../../core/round/mockClock.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
@@ -280,8 +276,7 @@ export function createMockServer({
     },
 
     next() {
-      // a repeated next() while the round it opened is still in betting returns that same round;
-      // once that round has started, next() means "advance past it" again
+      // a repeat while the opened round is still betting returns it; once it has started, next() advances again
       if (nextRoundCache && nextRoundCache.response.round.id === round.id && nowMs() < round.timing.closesAt)
         return reply({ ...nextRoundCache.response, round: snapshotRound(), serverTime: nowMs() });
       if (elapsed() < run.crashAtMs || nowMs() < round.timing.closesAt) return fail('ROUND_NOT_READY');

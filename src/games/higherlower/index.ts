@@ -1,6 +1,4 @@
-// Game entry: the only file the core reads. Everything else in this folder belongs to the game.
-// Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen. Identity and
-// assets come from config/ (GameConfig.ts, AssetConfig.ts), the game's source of truth.
+// Game entry: the only file the core reads. It is in the boot bundle, so keep imports light.
 import { gameFonts, preloadAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 import { mockInitError } from 'core/services/mockTransport';

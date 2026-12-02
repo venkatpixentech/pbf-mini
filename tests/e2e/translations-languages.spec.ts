@@ -1,8 +1,5 @@
-// Translations from public/assets (docs/08-TRANSLATIONS.md), on production builds served from game subfolders:
-// - a real game fetches its own English with a content-versioned URL under its subfolder, and shared English is built in
-// - the translation harness (tests/fixtures/translations-harness: a GameBoot page with the test-only language `zz`) loads a
-//   second language, relabels React and Pixi text live, falls back to English (keeping the game's English) when a
-//   fetch fails, and keeps the latest switch when an older one answers late
+// Translation files on production builds: versioned per-game English, and via the harness (test language `zz`) live
+// switching, English fallback on fetch failure, and the latest switch winning over a late answer.
 import { type Page, test } from '@playwright/test';
 
 import { expect, openGame, watch } from './helpers';

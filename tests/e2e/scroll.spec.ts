@@ -1,8 +1,5 @@
-// Scroll strips, remote sprites and the FPS meter inside a Pixi scene, in a real browser (display harness stages R and D,
-// npm run build:harness then npm run test:e2e): wheel, mouse and touch drags, tap versus drag (a drag that passes the tap threshold
-// belongs to the strip, so a scroll can never also select a card), a press on a coasting strip, clipping, limits, pause, cleanup;
-// remote images (cross-origin, failure, one request per URL, URL change or destroy while loading); the dev-only FPS meter.
-// Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Scroll strips, remote sprites and the dev FPS meter in a Pixi scene (display harness stages R and D).
+// A drag past the tap threshold belongs to the strip, so a scroll can never also select a card.
 import { type CDPSession, type Page, test } from '@playwright/test';
 
 import { textFiles } from './buildScan.mjs';

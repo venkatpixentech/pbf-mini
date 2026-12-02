@@ -1,6 +1,4 @@
-// Game-level Pixi config for Higher or Lower: what the first screen preloads (from config/AssetConfig.ts) and the named effects its scene can
-// start. Per-view layout and timings stay in the view configs (cardReveal.config.ts); this file only gathers what
-// the shared Pixi core needs from the game.
+// Game-level Pixi config for Higher or Lower: preload and named effects (view layout: cardReveal.config.ts).
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 
 import { preloadAssets } from '../../../../core/config/gameConfig.ts';

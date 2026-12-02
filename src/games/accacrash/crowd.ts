@@ -1,6 +1,4 @@
-// Cosmetic "other players" community panel, after the prototype's ALL BETS / PREVIOUS / TOP tabs and
-// simulated crowd. Purely client-side and decorative: it never touches the real player's balance,
-// bets or payouts, which stay entirely server-owned via AccaCrashApi.
+// Cosmetic "other players" panel simulated on the client; it never touches the real, server-owned bets.
 import { uiConfig } from './config/UIConfig';
 import { CROWD_INITIALS } from './api/mockData';
 
@@ -22,11 +20,7 @@ function maskedName(random: () => number): string {
   return `${initial}***${digit}`;
 }
 
-/**
- * One simulated crowd for a round: each bot has a personal cash-out target drawn from a realistic
- * distribution (most cash out early, a few hold for a big multiplier). Call `settle` every tick with
- * the current multiplier (and whether the round has crashed) to get each bot's live status.
- */
+/** One simulated crowd per round: each bot has a cash-out target, most low, a few high. */
 export function generateCrowd(
   count: number,
   random: () => number,

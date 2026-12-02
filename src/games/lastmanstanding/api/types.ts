@@ -1,6 +1,5 @@
-// Last Man Standing backend contract. The mock server implements it today; the real backend must implement
-// the same shapes (docs/09-BACKEND-INTEGRATION.md). The server owns fixtures, match results, prizes and balance; the client
-// only renders them. Fixture win/draw/loss odds are sent as display data (strength bars, planner colours).
+// Last Man Standing backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
+// The server owns fixtures, results, prizes and balance; odds are sent only as display data.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 
 export type Team = { code: string; name: string; ovr: number; att: number; def: number; cre: number };
@@ -87,6 +86,6 @@ export interface LastManStandingApi {
   /** Back one team for the current game week; the server plays the whole week and settles the pick. */
   pick(gameId: string, code: string): Promise<PickResponse>;
   cashOut(gameId: string): Promise<CashOutResponse>;
-  /** MOCK ONLY: demo wallet top-up back to the starting balance. A real backend does not offer this. */
+  /** MOCK ONLY: demo wallet top-up; a real backend does not offer this. */
   resetDemoBalance(): Promise<{ balance: number }>;
 }

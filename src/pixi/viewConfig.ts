@@ -1,22 +1,20 @@
-// Typed config for canvas views. A game keeps one config file per view and edits it to change the canvas
-// portion, the layout, the styling, the timings and the assets; the View class only draws and animates.
+// Typed config and validators for canvas views; a game edits one config file per view.
 import type { ColorName, FontName } from './theme';
 
-/** How much of the screen the canvas area takes. Applied by <CanvasFrame>. */
+/** Applied by <CanvasFrame>. */
 export type CanvasConfig = {
-  /** Height as a percentage of the visible screen height. */
+  /** Percentage of the visible screen height. */
   heightPct: number;
   minHeight: number;
   maxHeight: number;
 };
 
-/** CSS height for a canvas portion: a share of the screen, kept between a minimum and a maximum. */
 // dvh follows the mobile browser bar; older browsers without it fall back to vh
 const heightUnit = typeof CSS !== 'undefined' && CSS.supports?.('height', '1dvh') ? 'dvh' : 'vh';
 export const canvasHeight = (c: CanvasConfig) =>
   `clamp(${c.minHeight}px, ${c.heightPct}${heightUnit}, ${c.maxHeight}px)`;
 
-/** A colour: a theme name, or a raw 0xRRGGBB number. */
+/** A theme colour name, or a raw 0xRRGGBB number. */
 export type ColorRef = ColorName | number;
 
 export type TextStyleConfig = {
@@ -26,28 +24,25 @@ export type TextStyleConfig = {
   color: ColorRef;
   letterSpacing?: number;
   align?: 'left' | 'center' | 'right';
-  /** Wrap the text at this width (needed for `maxLines` to mean anything). */
+  /** Needed for `maxLines` to have any effect. */
   wordWrapWidth?: number;
 };
 
-/**
- * Makes an element tappable (see UIUtil.bindInteractions). `event` names the target in the events a scene reports to React and
- * must be unique in the scene. `hitPadding` grows the hit area by that many of the object's own units per side; `minTarget`
- * (CSS pixels, default 44, 0 turns it off) grows it further so it is never smaller than that on screen.
- */
+/** See UIUtil.bindInteractions. `event` must be unique in the scene. */
 export type InteractionConfig = {
   event: string;
   cursor?: string;
+  /** Per side, in the object's own units. */
   hitPadding?: number;
+  /** Minimum on-screen hit size in CSS px; default 44, 0 turns it off. */
   minTarget?: number;
-  /** Alpha while disabled (default 0.5). */
+  /** Default 0.5. */
   disabledAlpha?: number;
-  /** Start disabled (default enabled). */
   disabled?: boolean;
 };
 
 type Base = {
-  /** Name used to find the built object (`getChildByLabel`) and to bind data. */
+  /** Label of the built object, used by `getChildByLabel`. */
   id: string;
   x: number;
   y: number;
@@ -56,9 +51,8 @@ type Base = {
 };
 
 /**
- * `text` is shown as is; `bind` takes the value from the data given to buildElements; `textKey` is a translation
- * key (it may contain `{token}` filled from the data, e.g. `tier.{tier}`, and the data is also passed to the
- * translation as its values). A `textKey` text follows language switches (relabelTexts).
+ * `text` is literal, `bind` reads the data, `textKey` is a translation key that may hold `{token}`s from the data.
+ * Only `textKey` texts follow language switches.
  */
 export type TextElement = Base & {
   type: 'text';
@@ -66,16 +60,16 @@ export type TextElement = Base & {
   bind?: string;
   textKey?: string;
   upper?: boolean;
-  /** Anchor 0..1, default 0.5 0.5. */
+  /** Default 0.5 0.5. */
   anchor?: { x: number; y: number };
   style: TextStyleConfig;
-  /** Shrink the font until the text is at most this wide (the legacy maxWidth). Re-applied on a language switch. */
+  /** Shrinks the font to fit; re-applied on a language switch. */
   maxWidth?: number;
-  /** Shrink the font until the text wraps to at most this many lines (the legacy maxLines). */
+  /** Shrinks the font until the text wraps to at most this many lines. */
   maxLines?: number;
 };
 
-/** Text drawn with a bitmap font (load it as an AssetLoader `bmpfont`). `font` is the font's own name. */
+/** Load the font as an AssetLoader `bmpfont`; `font` is the font's own name. */
 export type BitmapTextElement = Base & {
   type: 'bitmapText';
   text?: string;
@@ -89,10 +83,7 @@ export type BitmapTextElement = Base & {
   align?: 'left' | 'center' | 'right';
 };
 
-/**
- * A frame animation from a spritesheet: either one `image`, or numbered frames `prefix` + number + `postfix` from `start`
- * to `end` (the legacy getAnimatedSprite fields). `animationSpeed` is Pixi's (frames per tick, default 1).
- */
+/** One `image`, or numbered frames `prefix` + n + `postfix`. `animationSpeed` is frames per tick. */
 export type AnimatedSpriteElement = Base & {
   type: 'animatedSprite';
   image?: string;
@@ -110,7 +101,7 @@ export type AnimatedSpriteElement = Base & {
   scale?: number;
 };
 
-/** An empty labelled container where the scene puts a Spine view: `PixSpine.create` is async, so buildElements cannot. */
+/** An empty slot the scene fills: `PixSpine.create` is async, so buildElements cannot. */
 export type SpineElement = Base & { type: 'spine'; view: string };
 
 /** `alias` may contain `{key}` tokens filled from the data, for example `{tier}Badge`. */
@@ -118,7 +109,7 @@ export type SpriteElement = Base & {
   type: 'sprite';
   alias: string;
   anchor?: { x: number; y: number };
-  /** Fit the width to this many pixels (keeps the aspect ratio when only one of width and height is set). */
+  /** Keeps the aspect ratio when only one of width and height is set. */
   width?: number;
   height?: number;
   /** Never scale a sprite above 1 when fitting by `fitWidth`. */
@@ -138,12 +129,12 @@ export type ShapeElement = Base & {
   fillAlpha?: number;
   /** `color` is used unless `colorBind` takes the colour from the data. */
   stroke?: { width: number; color?: ColorRef; colorBind?: string; alpha?: number };
-  /** arc: a pie slice of `radius` from `startAngle` to `endAngle` (radians). */
+  /** arc: radians. */
   startAngle?: number;
   endAngle?: number;
   /** polygon: x, y pairs. */
   points?: number[];
-  /** gradientRect: `colors` evenly spaced from `gradientStart` to `gradientEnd` (0..1 of the rectangle, default left to right). */
+  /** gradientRect: start and end are 0..1 of the rectangle, default left to right. */
   colors?: number[];
   gradientStart?: { x: number; y: number };
   gradientEnd?: { x: number; y: number };
@@ -157,17 +148,15 @@ export type GroupElement = Base & {
 export type ElementConfig =
   TextElement | BitmapTextElement | SpriteElement | AnimatedSpriteElement | ShapeElement | SpineElement | GroupElement;
 
-/** One canvas view: the portion it takes, its assets, its elements and its timings. */
 export type ViewConfig<T extends Record<string, number> = Record<string, number>> = {
   canvas: CanvasConfig;
   assets: Array<{ alias: string; src: string }>;
   timings: T;
 };
 
-/** Thrown for a config that can never work (caught at build and by npm run check, not at the player). */
+/** Meant to be caught at build and by npm run check, not by the player. */
 export class ViewConfigError extends Error {}
 
-/** Checks a canvas portion: finite numbers, a share of 1..100, and min not above max. */
 export function validateCanvas(c: CanvasConfig, where = 'canvas'): void {
   const bad = (m: string) => {
     throw new ViewConfigError(`${where}: ${m}`);
@@ -180,7 +169,7 @@ export function validateCanvas(c: CanvasConfig, where = 'canvas'): void {
   if (c.minHeight > c.maxHeight) bad('minHeight must not exceed maxHeight');
 }
 
-/** Checks an element list: unique ids per level, text has text or bind, sprites have an alias, shapes have a size. */
+/** Ids must be unique per level. */
 export function validateElements(elements: ElementConfig[], where = 'elements'): void {
   const seen = new Set<string>();
   for (const e of elements) {
@@ -229,13 +218,10 @@ export function validateElements(elements: ElementConfig[], where = 'elements'):
   }
 }
 
-/**
- * One Spine asset: a skeleton file (`.json` or `.skel`) and its atlas (`.atlas`, which names the page images).
- * `src` values are relative to the assets root, like StageAsset. Loaded and shared through pixi/wrapper/SpineAssets.
- */
+/** Paths are relative to the assets root. Loaded and shared through pixi/wrapper/SpineAssets. */
 export type SpineAssetDef = { id: string; skeleton: string; atlas: string };
 
-/** How a Spine view is placed: `fit` scales the skeleton bounds into a box (exports are often far larger than the canvas). */
+/** `fit` scales the skeleton bounds into a box: exports are often far larger than the canvas. */
 export type SpinePlaceConfig = {
   x?: number;
   y?: number;
@@ -246,23 +232,21 @@ export type SpinePlaceConfig = {
   fit?: { width: number; height: number; mode: 'contain' | 'cover' | 'none' };
 };
 
-/** One Spine view of an asset: what to show first, mixing between animations, and where it sits. */
 export type SpineViewConfig = {
   /** `id` of a SpineAssetDef. */
   asset: string;
   defaultState?: string;
-  /** Loop `defaultState` (the old `loop` field). Default false. */
+  /** Loops `defaultState`. */
   loop?: boolean;
   skin?: string | string[];
-  /** Seconds of blending between two animations when no pair in `mixes` applies. Default 0 (hard cut). */
+  /** Seconds; used when no pair in `mixes` applies. Default 0 (hard cut). */
   defaultMix?: number;
   mixes?: Array<{ from: string; to: string; duration: number }>;
   place?: SpinePlaceConfig;
-  /** The size getWidth and getHeight report for layout (the legacy `boundingBox`); default: the drawn size. */
+  /** Size reported to layout; default: the drawn size. */
   boundingBox?: { width: number; height: number };
 };
 
-/** Checks Spine assets: unique ids, a skeleton file (.json or .skel) and an .atlas file. */
 export function validateSpineAssets(defs: SpineAssetDef[], where = 'spine'): void {
   const seen = new Set<string>();
   for (const d of defs) {
@@ -278,7 +262,6 @@ export function validateSpineAssets(defs: SpineAssetDef[], where = 'spine'): voi
   }
 }
 
-/** Checks Spine views: each names a known asset, and mix durations and placement numbers are sensible. */
 export function validateSpineViews(
   views: Record<string, SpineViewConfig>,
   defs: SpineAssetDef[],
@@ -312,11 +295,8 @@ export function validateSpineViews(
 }
 
 /**
- * One thing a canvas loads. `image` and `atlas` (a spritesheet .json) are loaded by Pixi from the extension. The others are
- * the legacy framework's asset types: `sequence` is several spritesheets (`src` holds `{n}`, replaced by 0, 1, ...; the aliases
- * are `<alias>0`, `<alias>1`, ...), `font` is a canvas-only font file (page text uses CSS fonts) and `bmpfont` is a bitmap font.
- * `src` is relative to the assets root and may hold `{res}` (`@1x` or `@0.5x`, from DeviceConfigProxy). A plain
- * `{ alias, src }` (the old StageAsset) is an image or atlas.
+ * `sequence` loads several sheets: `{n}` in src becomes 0, 1, ... with aliases `<alias>0`, `<alias>1`, ...
+ * `src` may hold `{res}` (`@1x` or `@0.5x`, from DeviceConfigProxy); `font` is canvas-only.
  */
 export type AssetDef =
   | { kind?: 'image' | 'atlas'; alias: string; src: string }
@@ -324,12 +304,11 @@ export type AssetDef =
   | { kind: 'font'; alias: string; family: string; src: string }
   | { kind: 'bmpfont'; alias: string; src: string };
 
-/** A named group of assets a scene loads and releases together (the legacy primary and secondary bundles). */
+/** Assets a scene loads and releases together. */
 export type AssetBundleDef = { id: string; assets: AssetDef[] };
 
 const ASSET_KINDS = ['image', 'atlas', 'sequence', 'font', 'bmpfont'];
 
-/** Checks assets: unique aliases, a source, and what each kind needs. */
 export function validateAssets(defs: AssetDef[], where = 'assets'): void {
   const seen = new Set<string>();
   for (const d of defs) {
@@ -350,7 +329,7 @@ export function validateAssets(defs: AssetDef[], where = 'assets'): void {
   }
 }
 
-/** Checks bundles: unique ids, each a valid asset list, and no alias in two bundles with different files. */
+/** An alias may appear in two bundles only with the same file. */
 export function validateBundles(bundles: AssetBundleDef[], where = 'bundles'): void {
   const ids = new Set<string>();
   const files = new Map<string, string>();
@@ -368,7 +347,7 @@ export function validateBundles(bundles: AssetBundleDef[], where = 'bundles'): v
   }
 }
 
-/** Checks the `interactive` blocks of an element list (nested groups included): a unique event name and sensible numbers. */
+/** Event names must be unique across nested groups too. */
 export function validateInteractions(elements: ElementConfig[], where = 'elements'): void {
   const seen = new Set<string>();
   const walk = (list: ElementConfig[], at: string) => {

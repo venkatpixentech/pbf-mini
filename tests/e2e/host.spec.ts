@@ -1,8 +1,5 @@
-// The host bridge in a real browser (host harness: a host page, the game in an iframe on another origin, and rogue frames on the host's
-// own origin and a third origin; npm run build:harness then npm run test:e2e): the handshake and typed messages, addresses
-// that are never "*", binding to the validated window and origin after HOST_INIT, rejection of a wrong origin, a wrong source window,
-// malformed, unknown, wrongly versioned and credential-carrying messages, an empty allowlist, a game outside any host page, the
-// adapter boundary, and teardown. Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Host bridge in a real browser: the game in a cross-origin iframe plus rogue frames. Covers the handshake, origin and
+// window binding, rejection of bad or credential-carrying messages, and teardown.
 import { type Frame, type Page, test } from '@playwright/test';
 
 import { expect } from './helpers';

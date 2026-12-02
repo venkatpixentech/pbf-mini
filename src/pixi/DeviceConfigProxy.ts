@@ -1,8 +1,5 @@
-// DeviceConfigProxy: adapted from the legacy framework's corelib/models/DeviceConfigProxy.ts.
-// Same names (DeviceProxy, readDevice, config, stageScale, isDesktop, isDevice, checkOrientation). What changed: the numbers
-// are worked out by the pure `deviceConfig` (DeviceConfigStep.ts, checked in Node); AbstractProxy, the host name, the IE11
-// flag and the Vite env check are gone; the pixel ratio is the real ratio capped at 2 (the legacy code forced 2); and the
-// config is read from the device on first use, so a screen does not have to call readDevice first.
+// Device facts and asset variant, read from the window on first use.
+// Adapted from the legacy corelib/models/DeviceConfigProxy.ts.
 import { isMobile } from 'pixi.js';
 
 import { type DeviceConfig, deviceConfig } from './DeviceConfigStep';
@@ -19,7 +16,7 @@ class DeviceConfigProxy {
     this._stageScale = value;
   }
 
-  /** What the device is and which asset variant it loads. Read from the window the first time it is needed. */
+  /** Read lazily, so a screen need not call readDevice first. */
   get config(): DeviceConfig {
     if (!this._config) this.readDevice(window.innerWidth, window.innerHeight);
     return this._config!;

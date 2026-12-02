@@ -1,8 +1,4 @@
-// FPSMeterView: adapted from the legacy framework's corelib/pixiwrapper/FPSMeterView.ts. Same readout ("FPS : n",
-// green above 50, red below 30, yellow between). Changed, and why:
-//  - It is a development aid: it reads the stage's own ticker (not Ticker.shared) and removes its callback on destroy; the legacy one never did.
-//  - `showFpsMeter` only creates it in a dev build and when the URL has `?fps=1`, so a production build never contains the meter
-//    (the import.meta.env.DEV branch is removed at build time and the module is then unreferenced).
+// Dev-only FPS readout on the stage ticker. Adapted from the legacy corelib/pixiwrapper/FPSMeterView.ts.
 import { Container, Text, type Ticker } from 'pixi.js';
 
 const GREEN = 0x00ff00;
@@ -27,7 +23,7 @@ export class FPSMeterView extends Container {
     ticker.add(this.onTick);
   }
 
-  /** The text on screen, for tests. */
+  /** For tests. */
   get text(): string {
     return this.readout.text;
   }
@@ -50,7 +46,7 @@ export class FPSMeterView extends Container {
   }
 }
 
-/** A meter for a dev build when the page was opened with `?fps=1`; otherwise null. Production builds always get null. */
+/** Dev builds with `?fps=1` only; the DEV branch is stripped from production builds. */
 export function showFpsMeter(ticker: Ticker): FPSMeterView | null {
   if (!import.meta.env.DEV) return null;
   if (new URLSearchParams(window.location.search).get('fps') !== '1') return null;

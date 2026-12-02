@@ -1,8 +1,5 @@
-// Layout for objects drawn inside a canvas: pure functions of sizes (no Pixi import, no window, no config mutation), so
-// they run in Node (layout.check.ts) and a scene feeds them the size from its resize(width, height).
-// React lays out the page and the canvas box (CanvasFrame, GameLayout); this only places things inside the canvas.
-// It replaces the legacy UIUtil layout engine (alignHorizontal, scaleElement, doFullScreen), which only handled portrait,
-// rewrote its own config and relied on a class-name check that minification breaks.
+// Pure layout functions for objects inside the canvas; React lays out the canvas box itself.
+// Replaces the legacy UIUtil layout engine. No Pixi import, so it runs in Node.
 export type Size = { width: number; height: number };
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -11,12 +8,12 @@ export type Fit = 'contain' | 'cover' | 'width' | 'height' | 'none';
 
 export type Anchor = { x: 'left' | 'center' | 'right'; y: 'top' | 'middle' | 'bottom' };
 
-/** A scale and the position of the scaled thing's top-left corner. */
+/** Position is the scaled content's top-left corner. */
 export type Placement = { scale: number; x: number; y: number };
 
 const positive = (n: number) => Number.isFinite(n) && n > 0;
 
-/** Scale that fits `content` into `box` by `fit`. Empty or invalid sizes give 1, never NaN or Infinity. */
+/** Empty or invalid sizes give 1, never NaN or Infinity. */
 export function fitScale(content: Size, box: Size, fit: Fit): number {
   if (
     fit === 'none' ||
@@ -33,10 +30,7 @@ export function fitScale(content: Size, box: Size, fit: Fit): number {
   return fit === 'contain' ? Math.min(sx, sy) : Math.max(sx, sy);
 }
 
-/**
- * Letterbox a design size into the stage: the design is scaled by `fit` and centred. A scene lays everything out in
- * design pixels (one root container) and applies this on every resize.
- */
+/** Letterboxes a design size into the stage; apply to the scene root on every resize. */
 export function stageFit(design: Size, size: Size, fit: Fit = 'contain'): Placement {
   const scale = fitScale(design, size, fit);
   const w = positive(size.width) ? size.width : 0;
@@ -44,7 +38,7 @@ export function stageFit(design: Size, size: Size, fit: Fit = 'contain'): Placem
   return { scale, x: (w - design.width * scale) / 2, y: (h - design.height * scale) / 2 };
 }
 
-/** Puts `content` inside `box`: scaled by `fit`, then aligned by `anchor` (default: centred). */
+/** `anchor` defaults to centred. */
 export function placeInBox(
   content: Size,
   box: Box,
@@ -58,7 +52,7 @@ export function placeInBox(
   return { scale, x: box.x + along(anchor.x, free.x), y: box.y + along(anchor.y, free.y) };
 }
 
-/** Anything with a scale and a position, a Pixi Container for one. */
+/** E.g. a Pixi Container. */
 export type Placeable = { scale: { set(x: number, y?: number): void }; position: { set(x: number, y?: number): void } };
 
 export function applyPlacement(target: Placeable, p: Placement): void {

@@ -1,18 +1,5 @@
-// PixSpine: adapted from the legacy framework's corelib/pixiwrapper/PixSpine.ts. Same class,
-// member names (`configData`, `anchor`, `spineAnim`) and calls (setAnimationSpeed, setSkin, prepareAnimation,
-// playAnimation, playReverseAnimation, stopAnimation, getWidth, getHeight, removeEventListners). What changed, and why:
-//  - Pixi 8 and the lazy runtime: `@pixi/spine-pixi` is never imported statically, so the object is built by the async
-//    `PixSpine.create` after the stage has loaded the asset (PixiStage `spine` prop); the constructor is private.
-//    Aliases follow the legacy naming: asset `effects` is read from `effectsData` and `effectsAtlas`.
-//  - The legacy class never added its Spine object to the display list, so it drew nothing: it is a child now.
-//  - It extended the old StandardView (not carried; see the capability matrix): it extends Container.
-//  - Spine's own auto update runs on Ticker.shared, which keeps going when a stage is paused or the tab is hidden: it is
-//    switched off and the stage's ticker drives it.
-//  - `addEventListener` is renamed `addSpineListener`: Pixi's Container already owns that name with another signature.
-//  - setAnimationSpeed, playReverseAnimation and stopAnimation were empty or commented out: they work now.
-//  - Legacy playAnimation set defaultMix to 1 (a one second blend into every later animation): mixing now comes from the view config.
-// Added: play (tracks, queue, mix, reverse, start time), reset, clearTrack, setEmptyAnimation, listen, setAttachment,
-// attach, detach, place (position, scale, flip, fit to a box) and destroy.
+// A Spine view driven by the stage ticker. Adapted from the legacy PixSpine.ts.
+// Built by async `create` because the Spine runtime is lazy-loaded; never import @pixi/spine-pixi statically.
 import { Container, type DestroyOptions, type Ticker } from 'pixi.js';
 import type { AnimationStateListener, Event as SpineEvent, Spine, Skin, TrackEntry } from '@pixi/spine-pixi';
 
@@ -33,7 +20,7 @@ export type SpineEventInfo = {
   type: SpineEventType;
   track: number;
   animation: string;
-  /** The name of the animation event (type 'event' only). */
+  /** Type 'event' only. */
   name?: string;
 };
 
@@ -41,31 +28,28 @@ export type PlayOptions = {
   /** Default 0. */
   track?: number;
   loop?: boolean;
-  /** Seconds to blend from the current animation. Default: the pair in the view's `mixes`, else its `defaultMix`. */
+  /** Seconds. Default: the view's `mixes` pair, else its `defaultMix`. */
   mix?: number;
-  /** Speed of this animation; 0 holds it on its first pose. Default 1. */
+  /** 0 holds the first pose. Default 1. */
   timeScale?: number;
-  /** Play backwards. Spine does not fire animation events (type 'event') in reverse; `complete` still fires. */
+  /** Spine fires no 'event' callbacks in reverse; `complete` still fires. */
   reverse?: boolean;
-  /** Where to start, in seconds along the playback direction (0 is the last pose when reversed). */
+  /** Seconds along the playback direction (0 is the last pose when reversed). */
   startAt?: 'first' | 'last' | number;
-  /** Play after the current animation of the track instead of replacing it. */
+  /** Play after the track's current animation instead of replacing it. */
   queue?: boolean;
-  /** Seconds to wait after the previous animation ends (queue only). */
+  /** Seconds after the previous animation ends (queue only). */
   delay?: number;
 };
 
-/** The legacy playAnimation / prepareAnimation options. */
 export type LegacyPlayOptions = { state?: string; loop?: boolean; stopAtFirst?: boolean; trackIndex?: number };
 
-/** The view config plus the asset aliases, the shape the legacy class kept in `configData`. */
 export type PixSpineConfig = SpineViewConfig & { skeleton: string; atlas: string };
 
 export class PixSpine extends Container {
   protected configData: PixSpineConfig;
   protected anchor: { x: number; y: number };
   private spineAnim: Spine;
-  /** Multiplier on playback speed for the whole skeleton (setAnimationSpeed). */
   private speed = 1;
   private readonly runtime: SpineRuntime;
   private readonly spineListeners = new Set<AnimationStateListener>();
@@ -73,7 +57,7 @@ export class PixSpine extends Container {
   private lastState: string | undefined;
   private held = false;
 
-  /** Builds one from a view config. The stage must already hold its asset (PixiStage `spine`). */
+  /** The stage must already hold the asset (PixiStage `spine`). */
   static async create(host: StageHost, view: SpineViewConfig): Promise<PixSpine> {
     const runtime = await loadSpineRuntime();
     return new PixSpine(runtime, host, view);
@@ -84,7 +68,7 @@ export class PixSpine extends Container {
     this.runtime = runtime;
     this.configData = { ...configData, ...spineAliases(configData.asset) };
     this.spineAnim = runtime.Spine.from({ skeleton: this.configData.skeleton, atlas: this.configData.atlas });
-    this.spineAnim.autoUpdate = false; // ticked below from the stage's ticker
+    this.spineAnim.autoUpdate = false; // auto update uses Ticker.shared, which ignores stage pause
     this.addChild(this.spineAnim);
     this.anchor = { x: 0.5, y: 0.5 };
 
@@ -98,7 +82,7 @@ export class PixSpine extends Container {
     };
     host.app.ticker.add(tick);
     this.cleanups.push(() => host.app.ticker.remove(tick));
-    // the stage stops everything it tracked on unmount, so a scene that forgets still leaks nothing
+    // destroyed with the stage even if the scene forgets
     const group = trackGroup(host.track);
     const destroyWithStage = () => this.destroy();
     group.add(destroyWithStage);
@@ -114,7 +98,7 @@ export class PixSpine extends Container {
     this.speed = num;
   }
 
-  /** One skin, or several combined (later names win). */
+  /** Several skins are combined; later names win. */
   setSkin(name: string | string[]): void {
     this.assertAlive();
     const data = this.spineAnim.skeleton.data;
@@ -139,7 +123,7 @@ export class PixSpine extends Container {
     this.spineAnim.update(0);
   }
 
-  /** The legacy addEventListener (renamed, see the header): `complete` gets (entry, this); `event` gets (event, this). Returns the unsubscribe. */
+  /** Legacy addEventListener, renamed because Container owns that name. Returns the unsubscribe. */
   addSpineListener(
     event: 'complete' | 'event',
     callback: (arg: TrackEntry | SpineEvent, self: PixSpine) => void,
@@ -160,7 +144,7 @@ export class PixSpine extends Container {
     });
   }
 
-  /** Subscribes to an animation state event; returns the unsubscribe. `name` filters `event` by animation event name. */
+  /** `name` filters 'event' by animation event name. Returns the unsubscribe. */
   listen(type: SpineEventType, callback: (info: SpineEventInfo) => void, name?: string): () => void {
     const handler = (entry: TrackEntry, event?: SpineEvent) => {
       if (this.destroyed) return;
@@ -170,7 +154,7 @@ export class PixSpine extends Container {
     return this.subscribe({ [type]: handler } as AnimationStateListener);
   }
 
-  /** Removes every listener added through `addSpineListener` and `listen` (the legacy name keeps its spelling). */
+  /** Legacy spelling kept. */
   removeEventListners() {
     for (const listener of this.spineListeners) this.spineAnim.state.removeListener(listener);
     this.spineListeners.clear();
@@ -185,7 +169,6 @@ export class PixSpine extends Container {
     };
   }
 
-  /** Plays an animation on a track. Returns the runtime's track entry (for callers that need more than this offers). */
   play(state: string, options: PlayOptions = {}): TrackEntry {
     this.assertAlive();
     const names = this.spineAnim.skeleton.data.animations.map((a) => a.name);
@@ -202,11 +185,10 @@ export class PixSpine extends Container {
     if (at !== undefined) entry.trackTime = at;
     this.lastState = state;
     this.held = false;
-    if (!options.queue) this.spineAnim.update(0); // marks the pose dirty: it is applied at the next render, also when the animation is held
+    if (!options.queue) this.spineAnim.update(0); // marks the pose dirty so it renders even while held
     return entry;
   }
 
-  /** Clears every track and returns the skeleton to its setup pose. */
   reset(): void {
     this.assertAlive();
     this.spineAnim.state.clearTracks();
@@ -220,7 +202,7 @@ export class PixSpine extends Container {
     this.spineAnim.state.clearTrack(track);
   }
 
-  /** Blends a track out to nothing over `mix` seconds. */
+  /** `mix` in seconds. */
   setEmptyAnimation(track = 0, mix = 0): void {
     this.assertAlive();
     this.spineAnim.state.setEmptyAnimation(track, mix);
@@ -230,7 +212,7 @@ export class PixSpine extends Container {
     return this.playAnimation({ ...options, stopAtFirst: true });
   }
 
-  /** Reset to the setup pose, then play `state` (default: the view's `defaultState`). `stopAtFirst` holds the first pose. */
+  /** Resets to the setup pose first. `stopAtFirst` holds the first pose. */
   public playAnimation(options: LegacyPlayOptions = {}) {
     const state = options.state ?? this.configData.defaultState;
     if (!state) throw new Error('PixSpine.playAnimation: no state given and the view has no defaultState');
@@ -243,28 +225,27 @@ export class PixSpine extends Container {
     });
   }
 
-  /** Plays the current (or the given) animation backwards from its last pose. */
+  /** Defaults to the last played animation. */
   public playReverseAnimation(state?: string, options: Omit<PlayOptions, 'reverse'> = {}) {
     const name = state ?? this.lastState ?? this.configData.defaultState;
     if (!name) throw new Error('PixSpine.playReverseAnimation: no animation to reverse yet; pass its name');
     return this.play(name, { ...options, reverse: true });
   }
 
-  /** Drops queued animations and holds the current pose. A later play resumes. */
+  /** Holds the current pose and drops the queue; a later play resumes. */
   stopAnimation() {
     this.assertAlive();
     for (const entry of this.spineAnim.state.tracks) if (entry) this.spineAnim.state.clearNext(entry);
     this.held = true;
   }
 
-  /** Shows the named attachment in a slot, or nothing (null). */
   setAttachment(slot: string, attachment: string | null): void {
     this.assertAlive();
     this.spineAnim.skeleton.setAttachment(slot, attachment as string); // the runtime accepts null to clear
     this.spineAnim.update(0);
   }
 
-  /** Puts a display object in a slot so it follows the bone. Removed with `detach`, or on destroy. */
+  /** The object follows the slot's bone until `detach` or destroy. */
   attach(slot: string, object: Container): void {
     this.assertAlive();
     this.spineAnim.addSlotObject(slot, object);
@@ -274,10 +255,7 @@ export class PixSpine extends Container {
     this.spineAnim.removeSlotObject(slotOrObject);
   }
 
-  /**
-   * Positions and sizes the skeleton. With `fit` the skeleton is scaled into the box from its bounds *in the current
-   * pose* (call after the pose you want to fit is showing) and the position is the centre of that box.
-   */
+  /** `fit` uses the bounds of the current pose, so call it once that pose is showing. */
   place(p: SpinePlaceConfig): void {
     this.assertAlive();
     let scale = p.scale ?? 1;

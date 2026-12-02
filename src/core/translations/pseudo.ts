@@ -1,10 +1,5 @@
-// Pseudo-language `xx`: a TEST language, not a translation. It is generated from the English dictionaries
-// (accented letters, wrapped in brackets, about 30% longer) so that
-//   - text that was never put through the translation system stands out (it stays plain English),
-//   - layouts can be checked against longer text,
-//   - the language machinery (selection, fallback, live switching, React and Pixi text) can be tested
-//     without claiming any real translation.
-// `{name}` placeholders are preserved.
+// Test pseudo-language `xx`: accented, bracketed and ~30% longer English, so untranslated text stands out
+// and layouts are checked against longer strings.
 
 const MAP: Record<string, string> = {
   a: 'á',

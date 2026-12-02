@@ -1,17 +1,12 @@
-// Money helpers. Amounts are numbers in currency units, always rounded to 2 decimals at the edges.
-// Compare and round here instead of comparing raw floats or strings (PBF compared stakes as strings: defect D2, docs/archive/plans-and-audits/01-ultimate-soccer-architecture-audit.md).
+// Money helpers: amounts in currency units, compared and rounded here rather than as raw floats or strings.
 
-// Moves the decimal point by `places` using the digits JavaScript prints for the number, so no binary error creeps in.
+// Shifts via the printed decimal digits, so no binary error creeps in.
 const shift = (value: number, places: number): number => {
   const [digits, exponent = '0'] = String(value).split('e');
   return Number(`${digits}e${Number(exponent) + places}`);
 };
 
-/**
- * Rounds to 2 decimals, half away from zero, on the decimal digits JavaScript prints for the number (so 1.005 is a
- * half-cent and becomes 1.01, -1.005 becomes -1.01). Positive and negative amounts follow the same rule. Never
- * returns -0. NaN and Infinity are returned unchanged.
- */
+/** Half away from zero on the printed digits (1.005 becomes 1.01); never returns -0. */
 export const roundMoney = (amount: number): number => {
   if (!Number.isFinite(amount)) return amount;
   const cents = Math.round(shift(Math.abs(amount), 2)); // Math.round on a non-negative value: half away from zero
@@ -23,18 +18,14 @@ export const compareMoney = (a: number, b: number): number => Math.sign(roundMon
 
 let defaultLocale = 'en-GB';
 
-/** The locale used when formatMoney is not given one. Set by the translation system when the language changes. */
+/** Set by the translation system on language change. */
 export const setMoneyLocale = (locale: string) => {
   defaultLocale = locale;
 };
 
 const warned = new Set<string>();
 
-/**
- * Formats an amount in a currency. Never throws: a currency code Intl does not accept (for example USDT or mBTC) is
- * shown as text after a 2-decimal number ("1,234.50 USDT"), with one console warning per code. Codes Intl accepts are
- * formatted exactly as Intl formats them.
- */
+/** Never throws: a code Intl rejects (e.g. USDT) is shown as text after the number, warning once per code. */
 export function formatMoney(amount: number, currency = 'GBP', locale = defaultLocale): string {
   const value = roundMoney(amount);
   try {

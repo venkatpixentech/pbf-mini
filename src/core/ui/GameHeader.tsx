@@ -5,10 +5,7 @@ import { formatMoney } from 'core/services/money';
 
 type Props = { title: ReactNode; eyebrow?: string; balance: number; currency: string; children?: ReactNode };
 
-/**
- * Generic game header: optional eyebrow, uppercase display title (with optional pills), balance pill on the right.
- * The core carries no brand: a game passes its own eyebrow (e.g. a publisher name) if it wants one.
- */
+/** The core carries no brand: a game passes its own eyebrow (e.g. a publisher name) if it wants one. */
 export function GameHeader({ title, eyebrow, balance, currency, children }: Props) {
   const t = useCoreT();
   return (

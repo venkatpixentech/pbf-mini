@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- a page entry, not a hot-reloaded module */
-// The Spine harness page: React owns the page and the buttons; each stage is a PixiStage with a Spine scene. The test
-// (tests/e2e/spine.spec.ts) clicks the buttons and reads `window.__probe`. Not part of any game and never shipped.
+// Spine harness page: the e2e tests click its buttons and read `window.__probe`. Never shipped.
 import { Assets, Container, type TextureSource, Ticker } from 'pixi.js';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';

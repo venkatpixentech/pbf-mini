@@ -21,8 +21,7 @@ function gameEntry(id: string | undefined) {
   return `${src}/games/${id}/index.ts`;
 }
 
-// Owner: Portion 6 (assets).
-/** Build only: ship public/assets/common plus this game's own public/assets/<id>, never other games' art. */
+/** Build only: ship public/assets/common plus this game's own folder, never other games' art. */
 function gameAssets(id: string | undefined): Plugin {
   let outDir = '';
   return {
@@ -38,7 +37,7 @@ function gameAssets(id: string | undefined): Plugin {
   };
 }
 
-/** Content hash (8 hex) of every file this game ships from public/assets, keyed by path under public/assets. */
+/** 8-hex content hash of every shipped asset, keyed by path under public/assets. */
 function assetVersions(id: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   const walk = (dir: string) => {
@@ -60,17 +59,9 @@ function assetVersions(id: string | undefined): Record<string, string> {
 // Chunks Pixi imports dynamically while creating a WebGL renderer (WebGPU is not used: preference is webgl).
 const PIXI_RENDERER_CHUNKS = /^(WebGLRenderer|SharedSystems|colorToUniform|browserAll|webworkerAll)$/;
 
-// Owner: Portion 2 (boot).
-/**
- * Startup hints in index.html. Without them the browser only discovers the screen code, Pixi and the fonts
- * after the boot script has downloaded and run, one round trip after another. With them every critical file
- * starts downloading as soon as the HTML is parsed.
- * - title: the game's title (also shown by the inline loader)
- * - build: <link rel=modulepreload> for the screen code the boot imports dynamically (and its imports),
- *   plus Pixi's renderer chunks; <link rel=preload as=font> for the critical fonts.
- */
+/** Preload hints in index.html so critical files download as soon as the HTML is parsed, not after the boot runs. */
 function startupHints(id: string | undefined): Plugin {
-  // title and renderer come from the game's config/GameConfig.ts (gameEntry also checks the game exists)
+  // gameEntry also checks the game exists
   const meta = id ? (gameEntry(id), readGameMeta(id, `${src}/games`)) : null;
   const title = meta?.title ?? 'PBF';
   const pixiGame = meta?.renderer === 'pixi';
@@ -92,23 +83,20 @@ function startupHints(id: string | undefined): Plugin {
           const c = chunks.find((x) => x.fileName === file);
           c?.imports.forEach(add);
         };
-        // Pixi game: the screen, the Pixi preload and warm-up modules (and what they import) plus the renderer
-        // chunks. DOM game: only the screen; the boot's Pixi imports exist in the bundle but never run.
+        // DOM game: only the screen; the boot's Pixi imports exist in the bundle but never run.
         const isScreen = (file: string) =>
           Object.keys(chunks.find((c) => c.fileName === file)?.modules ?? {}).some((m) =>
             m.replaceAll('\\', '/').includes(gameDir),
           );
         entry?.dynamicImports.filter((f) => pixiGame || isScreen(f)).forEach(add);
         if (pixiGame) chunks.filter((c) => PIXI_RENDERER_CHUNKS.test(c.name)).forEach((c) => add(c.fileName));
-        // the entry itself and its static imports are already loaded by the <script> tag / Vite's own preloads
+        // the entry and its static imports are already loaded by the <script> tag and Vite's own preloads
         if (entry) [entry.fileName, ...entry.imports].forEach((f) => wanted.delete(f));
-        // the screen's own stylesheet: fetched early, applied by Vite when the screen module loads
-        // (as=style, not rel=stylesheet, so it never blocks the first paint of the inline loader)
+        // as=style, not rel=stylesheet, so it never blocks the inline loader's first paint
         const css = new Set(
           chunks.filter((c) => wanted.has(c.fileName)).flatMap((c) => [...(c.viteMetadata?.importedCss ?? [])]),
         );
-        // Normal priority for all of them: measured, fetchpriority=low on the renderer chunks made Acca Crash
-        // (no assets to wait for) about 650 ms slower on Slow 4G, because the stage then waited for them.
+        // Normal priority on purpose: fetchpriority=low on the renderer chunks made Acca Crash ~650 ms slower on Slow 4G.
         const tags: HtmlTagDescriptor[] = [...wanted].map((file) => ({
           tag: 'link',
           attrs: { rel: 'modulepreload', crossorigin: '', href: `./${file}` },
@@ -121,7 +109,6 @@ function startupHints(id: string | undefined): Plugin {
             injectTo: 'head',
           }),
         );
-        // the fonts the game's first screen needs (its GameConfig fonts marked firstScreen)
         const versions = assetVersions(id);
         for (const path of id ? await readFirstScreenFonts(id, `${src}/games`) : []) {
           const v = versions[path] ? `?v=${versions[path]}` : '';
@@ -152,9 +139,8 @@ export default defineConfig(({ command }) => {
       ],
     },
     server: { port: 3100 },
-    // Builds go outside the project (default: ../pbf-game-builds/<id>); set BUILD_DIR to change the folder.
-    // Default chunking on purpose: forcing Pixi into one manual chunk moved Vite's preload helper into it,
-    // which made every game (DOM games too) load Pixi. The extra Pixi chunks are preloaded from the HTML instead.
+    // Default chunking on purpose: a manual Pixi chunk pulled in Vite's preload helper, so every game loaded Pixi.
+    // BUILD_DIR overrides the output folder (default ../pbf-game-builds/<id>).
     build: { outDir: resolve(process.env.BUILD_DIR ?? '../pbf-game-builds', id ?? ''), emptyOutDir: true },
   };
 });

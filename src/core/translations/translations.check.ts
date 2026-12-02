@@ -1,8 +1,5 @@
 // Self-check for the translation system: node --experimental-strip-types src/core/translations/translations.check.ts
-// Covers lookup, interpolation, English fallback, missing-key detection, the pseudo language, live switching, a
-// failed fetch (English kept, with the game's English), the latest switch winning over a slow one, number and money
-// formatting, the dictionary rules, and that every translation key used in game code exists in its dictionary.
-// The second language here, `fr`, is test-only: it is served by an in-memory fetcher, never shipped.
+// `fr` here is test-only, served by an in-memory fetcher.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -35,7 +32,7 @@ const assert = (ok: boolean, message: string) => {
 const missing: string[] = [];
 setMissingKeyHandler((m) => missing.push(m));
 
-// an in-memory "public/assets": shared and game dictionaries, with a test-only second language
+// an in-memory "public/assets"
 const files: Record<string, Dictionary> = {
   'common/fr': { reload: 'Recharger' },
   'probe/en': { hello: 'Hello {name}', onlyInEnglish: 'Only in English' },
@@ -119,11 +116,11 @@ assert((await setLanguage('fr')) === 'en', 'a failed fetch falls back to English
 assert(translate('hello', { name: 'Sam' }) === 'Hello Sam', "the game's English is kept after a failed fetch");
 offline.clear();
 assert((await setLanguage('fr')) === 'fr', 'a failed fetch is tried again on the next switch');
-// the game's English itself unavailable: shared English still works and the game falls back to its keys
+// the game's English itself unavailable
 await initTranslations('en', { ...sources, game: 'nogame', fetchDictionary: flaky });
 assert(translate('reload') === 'Reload', 'shared English is available without any fetch');
 
-// 9. the latest switch wins: a slow language that answers after a newer switch never replaces it
+// 9. the latest switch wins over a slower, older one
 let release: () => void = () => {};
 const slow: DictionaryFetcher = (folder, lang) =>
   lang === 'fr' && folder === 'common'
@@ -175,8 +172,8 @@ assert(
 );
 assert(fr({ hello: 'Bonjour {name}', bye: 'Au revoir', ftue1Title: 'Un' }).length === 0, 'a complete translation');
 
-// 11. keys the compiler cannot see exist: t() and useCoreT() are typed against the English files, but keys passed to
-// setMessage / translate / hasKey and Pixi `textKey` values are plain strings, so they are looked up here
+// 11. untyped keys exist: setMessage / translate / hasKey args and Pixi `textKey` values are plain strings,
+// so the compiler cannot check them
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -189,7 +186,7 @@ const UNTYPED = [
 const usedIn = (file: string) => {
   const code = readFileSync(file, 'utf8');
   const keys = UNTYPED.flatMap((re) => [...code.matchAll(re)].map((m) => m[1]));
-  // a message chosen by a condition, e.g. setMessage(won ? 'msgCorrect' : 'msgWrong'): the names in its branches
+  // ternary branches, e.g. setMessage(won ? 'msgCorrect' : 'msgWrong')
   for (const line of code.split('\n').filter((l) => /\bsetMessage\(/.test(l)))
     for (const m of line.matchAll(/[?:]\s*['"]([a-z][A-Za-z0-9]+)['"]/g)) keys.push(m[1]);
   return [...new Set(keys)];

@@ -1,7 +1,5 @@
-// Last Man Standing: every move in config/StatesConfig.ts is reachable in the real screen, and none is refused
-// (a refused move logs a console error, which `watch` reports). The mock decides results, so the test plays game
-// weeks until one is won: each loss covers match -> setup (new game), the win covers match -> banked (cash out
-// from the result) and banked -> setup.
+// Last Man Standing: every StatesConfig move is reachable and none is refused (refusals log a console error).
+// The mock decides results, so the test plays until a win to cover both the loss and the cash-out paths.
 import { test } from '@playwright/test';
 
 import { dismissIntro, expect, openGame, watch } from './helpers';

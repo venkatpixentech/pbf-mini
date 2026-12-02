@@ -1,12 +1,10 @@
-// The game-level sound configuration: the legacy GAME_SOUND_CONFIG (corelib teamformation/config/SoundLoadConfig.ts) as a typed
-// object. A game declares it in its own config file; React passes it to `useSound`. Plain TypeScript (no browser objects), so
-// it is checked in Node. Differences from the legacy shape: `langEnagled` is spelled `langEnabled`, and `soundPath` is relative
-// to the assets root (`<game>/sounds/`), with the files in its `mp3/` and `ogg/` folders as before.
+// Adapted from the legacy GAME_SOUND_CONFIG (SoundLoadConfig.ts) as a typed object; `langEnagled` is now `langEnabled`.
+// No browser objects, so it is checked in Node.
 
 export type SoundEntry = {
-  /** File name without extension (and without the language suffix). */
+  /** File name without extension or language suffix. */
   name: string;
-  /** `sfx` (default) or `ambient`: one ambient track plays at a time. */
+  /** Only one ambient track plays at a time. */
   type?: 'sfx' | 'ambient';
   /** 0 to 1, default 1. */
   volume?: number;
@@ -14,13 +12,13 @@ export type SoundEntry = {
   /** Milliseconds. */
   fadeInDuration?: number;
   fadeOutDuration?: number;
-  /** Let a new play overlap a running instance of the same sound (default: it stops the old one). */
+  /** By default a new play stops the running instance of the same sound. */
   dontStopInstances?: boolean;
-  /** Ambient only: remember it so `resumeAmbientSound` can bring it back. */
+  /** Ambient only: lets `resumeAmbientSound` bring it back. */
   resumePreviousSound?: boolean;
-  /** The file has a per-language variant: `<name><language>.mp3`. */
+  /** File is `<name><language>.mp3`. */
   langEnabled?: boolean;
-  /** Events (the screen's own names) that play or stop it, through SoundManager.handle. */
+  /** Screen event names handled through SoundManager.handle. */
   playEvents?: string[];
   stopEvents?: string[];
   /** Play only when the event's parameter equals this. */
@@ -33,7 +31,7 @@ export type SoundGameConfig = {
   soundFiles: SoundEntry[];
 };
 
-/** Throws for a config that can never work (called by a game's config.check.ts). */
+/** Throws for a config that can never work. */
 export function validateSoundConfig(c: SoundGameConfig, where = 'sounds'): void {
   if (!c.soundPath || !c.soundPath.endsWith('/')) throw new Error(`${where}: soundPath must end with a slash`);
   const seen = new Set<string>();

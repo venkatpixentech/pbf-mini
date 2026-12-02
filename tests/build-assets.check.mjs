@@ -1,11 +1,5 @@
-// node tests/build-assets.check.mjs   (part of npm run check)
-// Proves the build refuses a game whose declared files are missing or broken, before Vite runs:
-//   1. a file AssetConfig declares directly (a flag SVG Acca Crash shows in its scorer cards)
-//   2. a file only a declared JSON atlas names (Higher or Lower's badges.json -> badges.png)
-//   3. a dictionary a listed language needs (Higher or Lower's own English text)
-//   4. a dictionary that is not valid (a number where Acca Crash's English needs text)
-// Each case copies the assets to a temp folder, removes or breaks that one file and runs `npm run build` for the game
-// against it (PBF_ASSETS_ROOT). The build must exit non-zero and name the file; nothing reaches the real build folder.
+// Proves the build refuses a game whose declared assets or dictionaries are missing or broken, before Vite runs.
+// Each case breaks one file in a temp copy (PBF_ASSETS_ROOT); the build must fail and name it.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

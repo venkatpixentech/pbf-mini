@@ -1,9 +1,5 @@
-// Tweens and easings for scenes, without an animation library (the equivalent of the old framework's
-// AnimationServiceProxy, which wrapped gsap). Plain TypeScript (types only from Pixi), so it can be checked in
-// Node. One shared ticker callback per Pixi Application drives every tween of its stage, and it removes itself
-// when none is running. Every tween is stopped when the stage unmounts (through ctx.track).
-// Durations are milliseconds. Ease names are camelCase ('power2Out'); the old gsap strings ('power2.out',
-// 'Linear.easeOut') are accepted too, so configs written for the old framework port unchanged.
+// Tweens and easings without gsap; replaces the legacy AnimationServiceProxy. Durations in ms.
+// Plain TypeScript so it can be checked in Node; legacy gsap ease strings are accepted.
 import { Logger, warnOnce } from '../core/utils/LoggerService.ts';
 
 export type EaseName =
@@ -32,10 +28,7 @@ const powOut = (n: number) => (t: number) => 1 - (1 - t) ** n;
 const powInOut = (n: number) => (t: number) => (t < 0.5 ? 2 ** (n - 1) * t ** n : 1 - (-2 * t + 2) ** n / 2);
 const BACK = 1.70158;
 
-/**
- * Easing curves on 0..1. `powerN` follows the usual animation-library naming: power1 is quadratic, power2 cubic,
- * power3 quartic.
- */
+/** gsap naming: power1 is quadratic, power2 cubic, power3 quartic. */
 export const ease: Record<EaseName, (t: number) => number> = {
   linear: (t) => t,
   sineIn: (t) => 1 - Math.cos((t * Math.PI) / 2),
@@ -58,10 +51,7 @@ export const ease: Record<EaseName, (t: number) => number> = {
   elasticOut: (t) => (t === 0 || t === 1 ? t : 2 ** (-10 * t) * Math.sin(((10 * t - 0.75) * (2 * Math.PI)) / 3) + 1),
 };
 
-/**
- * An ease name as written in this framework ('power2Out') or in the old one ('power2.out', 'Sine.easeInOut',
- * 'Linear.easeOut', 'none'). Returns undefined for a name that matches no curve. Linear ignores in/out, as it did there.
- */
+/** Accepts 'power2Out' or legacy forms like 'power2.out', 'Sine.easeInOut', 'none'. */
 export function resolveEase(name: string): EaseName | undefined {
   if (name in ease) return name as EaseName;
   const m = /^(\w+)\.(?:ease)?(in|out|inout|none)$/i.exec(name);
@@ -73,10 +63,10 @@ export function resolveEase(name: string): EaseName | undefined {
   return candidate in ease ? (candidate as EaseName) : undefined;
 }
 
-/** Progress 0..1 of the window that starts at `from` ms and lasts `ms`, for a timeline driven by one elapsed clock. */
+/** Progress 0..1 of a window on a timeline driven by one elapsed clock. */
 export const window01 = (t: number, from: number, ms: number) => Math.min(1, Math.max(0, (t - from) / ms));
 
-// The two Pixi things motion uses, as structural types so a check can pass a fake ticker.
+// Structural types so a check can pass a fake ticker.
 type TickFn = (t: { deltaMS: number }) => void;
 type TickerLike = { add(fn: TickFn): unknown; remove(fn: TickFn): unknown };
 export type MotionHost = { app: { ticker: TickerLike }; track(dispose: () => void): void };
@@ -84,26 +74,25 @@ export type MotionHost = { app: { ticker: TickerLike }; track(dispose: () => voi
 export type TweenOptions = {
   /** Milliseconds. */
   duration: number;
-  /** A curve name from `ease`, or an old-framework name such as 'power2.out'. Default linear. */
+  /** Default linear. */
   ease?: EaseName | (string & {});
-  /** Milliseconds to wait before the tween starts; start values are read when it does. */
+  /** Milliseconds; start values are read when the delay ends. */
   delay?: number;
   /** Extra plays after the first; -1 repeats until stopped. */
   repeat?: number;
-  /** Play every other repeat backwards (the curve is mirrored too). */
   yoyo?: boolean;
   onUpdate?: () => void;
   onComplete?: () => void;
 };
 
 export type TweenHandle = {
-  /** Stops where it is. Safe to call more than once and after the tween finished. */
+  /** Idempotent. */
   stop(): void;
-  /** Resolves when the tween completes. It never resolves if the tween was stopped, so code waiting on a torn-down scene just ends. */
+  /** Never resolves if stopped, so code waiting on a torn-down scene just ends. */
   done: Promise<void>;
 };
 
-/** Numbers to tween: a number, or a nested object of numbers (for example `scale: { x: 1, y: 1 }`). */
+/** Nested objects allowed, e.g. `scale: { x: 1, y: 1 }`. */
 export type TweenTo = { [key: string]: number | TweenTo };
 
 type Entry = { obj: Record<string, number>; key: string; from: number; to: number };
@@ -112,7 +101,6 @@ type Engine = { tweens: Set<Tween>; tick: TickFn; running: boolean };
 
 type Tween = {
   engine: Engine;
-  /** Removes this tween's stop callback from its stage group. */
   cleanup: () => void;
   target: object;
   to: TweenTo;
@@ -132,15 +120,11 @@ type Tween = {
 };
 
 const engines = new WeakMap<object, Engine>();
-// every object a tween writes to (the target and its nested objects) -> the tweens on it, for killTweensOf
+// every object a tween writes to, nested ones included -> its tweens, for killTweensOf
 const byObject = new WeakMap<object, Set<Tween>>();
-// per owner (the stage's `track` function): the stop functions of everything it started, behind ONE disposer
 const groups = new WeakMap<object, Set<() => void>>();
 
-/**
- * One set of stop callbacks per stage, registered with a single `track` disposer, so a stage that starts thousands
- * of tweens or effects over its life does not pile up thousands of disposers.
- */
+/** One `track` disposer per stage, so thousands of tweens do not pile up thousands of disposers. */
 export function trackGroup(track: (dispose: () => void) => void): Set<() => void> {
   let group = groups.get(track);
   if (!group) {
@@ -237,10 +221,7 @@ function engineFor(ticker: TickerLike): Engine {
   return engine;
 }
 
-/**
- * Tweens numbers on `target` from their current values to `to`. Values are read when the tween starts (after its
- * delay). Stopped automatically when the stage unmounts or the target is destroyed.
- */
+/** Stops by itself when the stage unmounts or the target is destroyed. */
 export function tween(host: MotionHost, target: object, to: TweenTo, opts: TweenOptions): TweenHandle {
   const engine = engineFor(host.app.ticker);
   const group = trackGroup(host.track);
@@ -284,23 +265,19 @@ export function tween(host: MotionHost, target: object, to: TweenTo, opts: Tween
   return { stop, done };
 }
 
-/** Waits `ms` on the stage clock (it follows the stage's pause and teardown, unlike setTimeout). */
+/** Unlike setTimeout, follows the stage's pause and teardown. */
 export function wait(host: MotionHost, ms: number): TweenHandle {
   return tween(host, {}, {}, { duration: ms });
 }
 
-/** Stops every running tween on `target` (and on the objects inside it, such as its `scale`). */
+/** Also stops tweens on nested objects such as its `scale`. */
 export function killTweensOf(target: object): void {
   for (const tw of [...(byObject.get(target) ?? [])]) release(tw);
 }
 
-/**
- * The old framework's AnimationProxy method names over the functions above, so call sites read the same.
- * Every method takes the stage host (the scene's `ctx`) first, which is what stops the animation on unmount.
- */
+/** Legacy AnimationProxy names. The host (`ctx`) comes first so animations stop on unmount. */
 export const AnimationProxy = {
   animateTween: tween,
-  /** Sets `from` on the target, then tweens to `to`. */
   animateFromTo(host: MotionHost, target: object, from: TweenTo, to: TweenTo, opts: TweenOptions): TweenHandle {
     const set = (obj: Record<string, unknown>, values: TweenTo) => {
       for (const key of Object.keys(values)) {
@@ -312,12 +289,11 @@ export const AnimationProxy = {
     set(target as Record<string, unknown>, from);
     return tween(host, target, to, opts);
   },
-  /** Calls `fn` after `ms` on the stage clock. */
+  /** Runs on the stage clock. */
   delayedCall(host: MotionHost, ms: number, fn: () => void): TweenHandle {
     return tween(host, {}, {}, { duration: ms, onComplete: fn });
   },
   killTweensOf,
-  /** Stops every tween and effect this stage started. */
   killAll(host: MotionHost): void {
     for (const stop of [...trackGroup(host.track)]) stop();
   },

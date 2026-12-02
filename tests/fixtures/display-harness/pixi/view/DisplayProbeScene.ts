@@ -1,7 +1,5 @@
-// The display harness scene: builds the config's elements, lays them out in the design size with layout.ts and hands a
-// controller to the page so the browser tests can read what was drawn. A scene with no assets draws nothing but a marker.
-// The `tap` kind binds interactive squares (UIUtil.bindInteractions) and reports their events to the page, which passes
-// them to React the way a game's screen would.
+// Display harness scene: lays out the config's elements and hands the page a controller so tests can read what was drawn.
+// The `tap` kind reports interaction events to the page, which passes them to React like a game screen would.
 import { type Application, Container, Graphics, type Rectangle } from 'pixi.js';
 
 import { buildElements } from 'pixi/buildView';
@@ -32,7 +30,7 @@ export type ProbeController = {
   object(target: string): Container | null;
   /** The `strip` scene's scroll view. */
   strip?: ScrollBox;
-  /** Makes a remote sprite (the `remote` scene) at a slot; the test drives showImage, updateImage and destroy on it. */
+  /** Makes a remote sprite at a slot for the test to drive. */
   makeSprite(name: string, options?: DynamicSpriteOptions): PixDynamicSprite;
   sprite(name: string): PixDynamicSprite | undefined;
   /** The FPS meter, when the page asked for one (dev builds only). */

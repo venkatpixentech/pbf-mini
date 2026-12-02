@@ -1,5 +1,4 @@
-/* Compact layout (core GameLayout): header + round banner, card stage, stake/cash-out + markets as controls.
-   The playable unit needs about 380 px; the rest of the frame is the scrolling info (history, run, feed). */
+/* HigherLower on the core GameLayout: the playable unit needs about 380 px; the rest is scrolling info. */
 .hol {
   /* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 }
@@ -374,8 +373,7 @@
   }
 }
 
-/* Small frames (narrow embeds, tiny windows): the shared header and stake chips compact themselves (styles.css);
-   here the market buttons tighten so all six stay on screen. */
+/* Small frames: the market buttons tighten so all six stay on screen. */
 @container pbf-frame (max-width: 260px) {
   .hol-markets {
     gap: 4px;
@@ -390,8 +388,7 @@
     font-size: 13px;
   }
 }
-/* Short frames: the banner keeps the question and the countdown (its detail line is left out) and the market
-   buttons get shorter, so the cards keep a usable height. */
+/* Short frames: the banner drops its detail line and markets get shorter so the cards keep a usable height. */
 @container pbf-frame (orientation: portrait) and (max-height: 420px) {
   .hol .pbf-play-head {
     gap: 4px;
@@ -462,9 +459,7 @@
   }
 }
 
-/* Wide frames (laptops and desktops, shared wide tier in styles.css): the card stage takes the left column and the
-   cards grow with it (cardReveal.config.ts layout.maxScale); stake, Higher/Lower markets and cash-out sit together in
-   the side column, with history, run and feed scrolling below them. Dialogs keep a readable width. */
+/* Wide frames: cards grow with the left column (cardReveal.config.ts layout.maxScale); markets sit in the side column. */
 @container pbf-frame (min-width: 900px) and (min-height: 560px) {
   /* the captions sit over each card: card centre offset = min(maxScale x 105 px, the fit limits of the scene) */
   .hol-labels {

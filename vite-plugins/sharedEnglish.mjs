@@ -1,8 +1,5 @@
-// Shared English (public/assets/common/locale/en.json) is the one source of the shared text, and it is also built into the
-// boot bundle so loading and error screens have text when nothing can be fetched. core/translations/index.ts imports the file
-// directly (Node runs it that way in npm run check). Vite treats files in public/ as static and warns when JavaScript
-// imports one, so this plugin resolves that import to its own module with the file's contents, in dev and in builds.
-// In dev the module reloads when the file changes.
+// Bundles public/assets/common/locale/en.json so error screens have text offline. Vite warns when JavaScript
+// imports a public/ file, so this resolves that import to a module with the file's contents.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

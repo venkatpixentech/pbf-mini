@@ -1,5 +1,4 @@
-/* Compact layout (core GameLayout): header + crash history, curve + scorer cards as the stage, the two bet
-   panels side by side as controls; ticker, tiers and other players' bets in the scrolling info. */
+/* AccaCrash on the core GameLayout: curve and scorer cards as the stage, the two bet panels as controls. */
 .acca {
   /* the smallest playable-unit height is config/UIConfig.ts layout.playMin */
 }
@@ -141,8 +140,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-/* both panels always side by side; each panel drops its quick-stake chips when it gets narrow
-   (the stepper still reaches every stake) */
+/* both panels always side by side; a narrow panel drops its quick-stake chips (the stepper reaches every stake) */
 .acca-panel {
   container-type: inline-size;
   display: grid;
@@ -762,8 +760,7 @@
   }
 }
 
-/* Small frames (narrow embeds, tiny windows): the shared header compacts itself (styles.css); here the title pills
-   go (the stage glow shows a live round) and both bet panels stay side by side with every control on screen. */
+/* Small frames: the title pills go (the stage glow shows a live round); both bet panels stay side by side. */
 @container pbf-frame (max-width: 260px) {
   .acca .pbf-title .pbf-pill {
     display: none;
@@ -871,8 +868,7 @@
     font-size: 34px;
   }
 }
-/* Short frames: the crash history is left out (it is history, not play) and the scorer cards shrink to name and
-   boost, so the curve keeps a usable height. */
+/* Short frames: crash history is dropped and scorer cards shrink to name and boost so the curve keeps its height. */
 @container pbf-frame (orientation: portrait) and (max-height: 420px) {
   .acca-history {
     display: none;
@@ -899,8 +895,7 @@
   }
 }
 
-/* Panel head (label, stake summary, settings toggle) and the two groups inside a panel. Outside the micro tier the
-   head is hidden and both groups are transparent to the layout, so the panel looks as it always did. */
+/* Panel head and groups: only visible in the micro tier; elsewhere the groups are transparent to the layout. */
 .acca-panel-head {
   display: none;
 }
@@ -909,10 +904,8 @@
   display: contents;
 }
 
-/* Micro frames (about 200 x 200, shared tokens in styles.css). Both bet panels stay side by side. Each shows a head
-   (A / B, its stake and Auto summary, a settings button) and its action (Bet, Cancel, Cash out, result), so both live
-   bets and both cash-out buttons are always on screen. Stake and Auto sit behind the settings button and replace the
-   action while open (they are only editable when no bet is placed, so no action is hidden that could be used). */
+/* Micro frames (about 200 x 200): each panel shows a head and its action; stake and Auto sit behind settings,
+   which replace the action only while no bet is placed, so no usable action is hidden. */
 @container pbf-frame (max-height: 260px) {
   .acca-history,
   .acca-cards,
@@ -1031,10 +1024,7 @@
   }
 }
 
-/* Wide frames (laptops and desktops, shared wide tier in styles.css): the curve takes the left column at full height
-   with the scorer cards under it; the side column is wide enough for both bet panels side by side with their quick
-   stakes. The panels are controls, so they never scroll; on shorter laptops only the ticker, tiers and other players'
-   bets (info) scroll. */
+/* Wide frames: the curve takes the left column; bet panels are controls and never scroll, only the info does. */
 @container pbf-frame (min-width: 900px) and (min-height: 560px) {
   .pbf-layout.acca {
     --pbf-side: clamp(440px, 36cqw, 540px);

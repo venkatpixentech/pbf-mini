@@ -1,6 +1,5 @@
-// Launch parameters (src/core/boot/launchParams.ts): the session token is removed from the address bar (query and
-// hash) as soon as the game reads it, every other parameter and the hash path stay, and later hash changes (a language
-// switch) are still read. The token kept in memory is covered by launchParams.check.ts.
+// Launch parameters: the session token leaves the address bar once read, other parameters stay, and later hash
+// changes are still read. The in-memory token is covered by launchParams.check.ts.
 import { test } from '@playwright/test';
 
 import { expect, GAMES, openGame, watch } from './helpers';

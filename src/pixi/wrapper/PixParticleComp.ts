@@ -1,5 +1,4 @@
-// A particle burst (confetti and similar) drawn inside a stage that already exists: the pieces live in a layer on
-// the stage's root, so an effect never needs a second Pixi Application or WebGL context. Decoration only.
+// Particle bursts drawn in a layer on an existing stage, so an effect never needs a second WebGL context.
 import { Container, Graphics, type Ticker } from 'pixi.js';
 
 import { colorOf } from '../buildView';
@@ -9,10 +8,7 @@ import type { StageHost } from '../scene';
 
 export type { BurstConfig } from './PixParticleStep';
 
-/**
- * Starts one burst on top of the stage's content. It ends when every piece has faded (config `fade`), when
- * `stop()` is called, or when the stage unmounts, and always removes its layer.
- */
+/** Ends when every piece has faded, on `stop()` or on unmount, and always removes its layer. */
 export function startBurst(host: StageHost, cfg: BurstConfig): { stop(): void } {
   const { app, root } = host;
   const layer = new Container();
@@ -47,8 +43,7 @@ export function startBurst(host: StageHost, cfg: BurstConfig): { stop(): void } 
 
   function tick(t: Ticker) {
     if (!launched) {
-      // The canvas can still be 0x0 when the burst starts (before the first resize): wait for a real size,
-      // then start every piece from the current origin.
+      // The canvas can be 0x0 before the first resize: wait for a real size.
       const { width: w, height: h } = app.screen;
       if (!w || !h) return;
       launched = true;
@@ -60,11 +55,11 @@ export function startBurst(host: StageHost, cfg: BurstConfig): { stop(): void } 
       }
     }
     age += t.deltaMS;
-    // every piece has faded out: remove the layer instead of ticking forever
+    // all faded: remove the layer instead of ticking forever
     if (!stepBurst(pieces, t.deltaMS, cfg)) end();
   }
 
-  // A resize right after launch (layout still settling) moves the origin: carry the young burst with it.
+  // A resize while layout settles moves the origin: carry the young burst with it.
   function onResize() {
     const { width: w, height: h } = app.screen;
     if (!launched || age > cfg.reanchorMs || !w || !h) return;

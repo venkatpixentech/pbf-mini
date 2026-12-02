@@ -1,13 +1,5 @@
-// Duplicate-action and retry protection for requests that move money (placing a bet, cashing out). Two parts:
-//
-//  1. ActionGuard: while an action with the same name is in flight, a second call (a double click, a re-render)
-//     returns the SAME promise instead of sending another request.
-//  2. retryWithSameKey: a retry after a timeout or a lost reply re-sends the request with the SAME request id, so a
-//     backend that honours the id (idempotency key) applies the action once. A retry with a fresh id would risk
-//     placing the same bet twice, which is why the id is created once per action, outside the retry loop.
-//
-// Whether to retry, how often and when to give up is the game's own policy (passed in). Whether the backend
-// honours the id is a backend decision (docs/09-BACKEND-INTEGRATION.md); this file only guarantees the client side.
+// Duplicate-action and retry protection for requests that move money; retries reuse one request id so an
+// idempotent backend applies a bet once (see docs/09).
 
 export const newRequestId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -17,16 +9,16 @@ export const newRequestId = (): string =>
 export type RetryPolicy = {
   /** Total attempts including the first. Default 3. */
   attempts?: number;
-  /** Wait before attempt n (1-based retry number). Default 300 ms, doubling. */
+  /** `retry` is 1-based. Default 300 ms, doubling. */
   delayMs?: (retry: number) => number;
-  /** Which errors are worth retrying (default: none, so the caller must opt in, for example network errors). */
+  /** Default: none, so the caller must opt in. */
   shouldRetry?: (error: unknown) => boolean;
   sleep?: (ms: number) => Promise<void>;
 };
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Calls `send(requestId)` and retries failures `shouldRetry` accepts, always with the same request id. */
+/** A fresh id per retry could place the same bet twice, so the id is created once, outside the loop. */
 export async function retryWithSameKey<T>(
   send: (requestId: string) => Promise<T>,
   { attempts = 3, delayMs = (n) => 300 * 2 ** (n - 1), shouldRetry = () => false, sleep = wait }: RetryPolicy = {},
@@ -43,7 +35,7 @@ export async function retryWithSameKey<T>(
 }
 
 export type ActionGuard = {
-  /** Runs `action(requestId)` unless the same `name` is already running, in which case the running one is returned. */
+  /** A second call while `name` is in flight (double click) returns the same promise. */
   run<T>(name: string, action: (requestId: string) => Promise<T>): Promise<T>;
   pending(name: string): boolean;
 };

@@ -1,7 +1,5 @@
-// Round phase sequencer shared by the games: it holds the current phase and moves to the next one when the game
-// calls advance(). It has no timers and never reads the device clock: when a phase ends is decided by server time
-// (core/round: useAtServerTime, useCountdown) or by the game itself (an animation finished). It never calls a
-// backend and never decides an outcome (docs/01-ARCHITECTURE.md).
+// Round phase sequencer with no timers: server time or the game decides when to advance(). Never decides outcomes
+// (see docs/01).
 
 export type PhaseDef<P extends string> = { next: P };
 
@@ -31,7 +29,7 @@ export class RoundEngine<P extends string> {
     this.enter(this.initial);
   }
 
-  /** Leave the current phase now. Ignored when stopped. */
+  /** Ignored when stopped. */
   advance(): void {
     if (this.current !== null) this.enter(this.phases[this.current].next);
   }

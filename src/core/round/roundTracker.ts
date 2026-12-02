@@ -1,12 +1,7 @@
-// Keeps the client's view of a server-controlled round consistent when messages are delayed, duplicated, reordered or
-// missed (reconnects). The server owns the round: it sends snapshots { roundId, phase, seq, phaseEndsAt }, and the
-// tracker decides whether each snapshot may replace what the client currently shows. It never moves a round
-// forward on its own and has no timers.
-//
-// A game chooses its own phases (`order`), the set of phases it uses and which are final. The vocabulary below is
-// a convenience for live-round games; an instant-result game can use a subset or not use a tracker at all.
+// Decides whether a server round snapshot may replace what the client shows, despite delayed, duplicated or reordered
+// messages. The server owns the round: the tracker never advances it and has no timers.
 
-/** Optional shared vocabulary. Games may use any string phases. */
+/** Optional shared vocabulary; games may use any string phases. */
 export type RoundPhase =
   | 'waiting' // the next round has not opened yet
   | 'bettingOpen'
@@ -18,7 +13,7 @@ export type RoundPhase =
   | 'cancelled'
   | 'error';
 
-/** Phase order for a live round. A round only moves forward through it. */
+/** A round only moves forward through it. */
 export const LIVE_ROUND_ORDER: RoundPhase[] = [
   'waiting',
   'bettingOpen',
@@ -28,7 +23,6 @@ export const LIVE_ROUND_ORDER: RoundPhase[] = [
   'settling',
   'completed',
 ];
-/** An instant-result round skips the live part. */
 export const INSTANT_ROUND_ORDER: RoundPhase[] = ['bettingOpen', 'settling', 'completed'];
 
 export type RoundSnapshot<P extends string = RoundPhase> = {
@@ -36,7 +30,7 @@ export type RoundSnapshot<P extends string = RoundPhase> = {
   phase: P;
   /** Increases by one with every state the server publishes for this round. */
   seq: number;
-  /** Server time at which this phase ends, when it has a deadline. */
+  /** Server time. */
   phaseEndsAt?: number | null;
 };
 
@@ -48,20 +42,19 @@ export type ApplyResult<P extends string> =
   | { kind: 'invalid'; reason: string }; // contradicts the lifecycle: the game should resync from the server
 
 type Options<P extends string> = {
-  /** Phases in the order a round passes through them. Phases not listed are not allowed. */
+  /** Phases not listed (or in `anytime`) are invalid. */
   order: readonly P[];
-  /** Phases after which a round never changes again. Default: completed and cancelled. */
+  /** Default: completed and cancelled. */
   final?: readonly P[];
-  /** Phases reachable from anywhere (default: cancelled and error): they are always allowed and need not be in `order`. */
+  /** Reachable from any phase; default: cancelled and error. */
   anytime?: readonly P[];
-  /** How many finished rounds are remembered so that their late messages are ignored. Default 20. */
+  /** Finished rounds remembered so their late messages are ignored. Default 20. */
   remember?: number;
 };
 
 export type RoundTracker<P extends string> = {
   apply(snapshot: RoundSnapshot<P>): ApplyResult<P>;
   readonly current: RoundSnapshot<P> | null;
-  /** True when this round is over (or was never seen as active) and should ignore further actions. */
   isFinished(roundId: string): boolean;
   reset(): void;
 };

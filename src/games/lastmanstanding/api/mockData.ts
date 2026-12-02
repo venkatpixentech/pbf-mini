@@ -1,6 +1,5 @@
-// MOCK DATA: club ratings, fixture-list pool and prize ladders taken from the Last Man Standing prototype
-// (ratings from the Playbook Football player database, ladders priced at 95% of 1/P(reach round) with best play).
-// Mock only: the real backend owns this data. Kept on one long line per value to stay compact.
+// MOCK DATA from the Last Man Standing prototype; the real backend owns this data.
+// Ladders are priced at 95% of 1/P(reach round) with best play; one long line per value to stay compact.
 export type RawTeam = [code: string, name: string, ovr: number, att: number, def: number, cre: number, scorers: Array<[string, number]>];
 export type ModeData = {
   /** Top prize multiplier (the 20th rung). */

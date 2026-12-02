@@ -17,12 +17,7 @@ const INIT_TIMEOUT_MS = 15000;
 const ASSET_TIMEOUT_MS = 15000;
 const SCENE_TIMEOUT_MS = 10000; // safety net if a renderer game never reports its critical scene
 
-/**
- * Catches an error thrown while rendering the game screen (or in its effects) and hands it to GameBoot, which
- * replaces the screen with the blocking error screen. Without it React unmounts everything and the player is left
- * with a blank page. Errors in event handlers and async code do not unmount the screen and are not caught here.
- * React itself logs the caught error to the console.
- */
+/** Without it a render error unmounts everything and leaves a blank page; handler and async errors are not caught. */
 class ScreenBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -36,7 +31,7 @@ class ScreenBoundary extends Component<{ onError: () => void; children: ReactNod
   }
 }
 
-/** A boot step failed: `code` picks the blocking error screen. */
+/** `code` picks the blocking error screen. */
 class BootFailure extends Error {
   code: string;
   detail: unknown;
@@ -47,7 +42,7 @@ class BootFailure extends Error {
   }
 }
 
-// One init request per api instance, even when React StrictMode runs the boot effect twice in development.
+// One init request per api, even when StrictMode runs the boot effect twice.
 const inits = new WeakMap<object, Promise<unknown>>();
 function initOnce<Init>(api: { init(): Promise<Init> }): Promise<Init> {
   if (!inits.has(api)) inits.set(api, api.init());
@@ -61,12 +56,8 @@ type State<Api, Init> =
   | { stage: 'error'; code: string };
 
 /**
- * PBF opening flow for one game. Everything the first screen needs starts at once and runs in parallel:
- * session init, critical fonts, the game screen code and (renderer games, through `game.startup`) critical
- * assets plus an early renderer probe. The screen then mounts under the loading overlay; the overlay is removed
- * once the first frame is drawn (the critical scene when `startup.awaitCriticalScene`), which is the
- * `pbf:playable` mark. Init failures show a blocking screen with reload, as PBF does. The boot imports no
- * renderer: only a game's own startup hooks load one, so a plain React game never downloads Pixi.
+ * Loads session, fonts, screen code and critical assets in parallel, then mounts the screen under the overlay
+ * until its first frame (`pbf:playable`). Imports no renderer, so a plain React game never downloads Pixi.
  */
 export function GameBoot<Api extends { init(): Promise<Init> }, Init extends CoreInit>({
   game,
@@ -86,10 +77,8 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
     const abort = new AbortController();
     const startup = game.startup ?? {};
 
-    // Real progress: one unit per font, per critical asset and for the session; two for the screen code;
-    // one for the first frame of a critical scene (reported by the playable step below).
-    // The fonts the first screen renders with (GameConfig fonts marked firstScreen; Pixi text is drawn with whatever
-    // font is loaded at that moment, so the boot waits for them, briefly).
+    // Progress units: one per font, asset, session and translations, two for screen code, one for the critical scene.
+    // Pixi draws text with whatever font is loaded at that moment, so the boot briefly waits for first-screen fonts.
     const FONTS = firstScreenFonts(game.fonts);
     const total = 1 + 1 + FONTS.length + 2 + game.preload.length + (startup.awaitCriticalScene ? 1 : 0);
     const parts = new Map<string, number>();
@@ -109,8 +98,7 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       },
     );
 
-    // Language: from the launch parameter, loaded with the session. A failed or unknown language falls back to
-    // English inside initTranslations, so this never fails the boot.
+    // Never fails the boot: initTranslations falls back to English.
     const sources = {
       languages: game.translations.languages,
       game: game.translations.gameText ? game.id : undefined,
@@ -121,7 +109,7 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       markStartup('translations');
     });
 
-    // Fonts never block for long and never fail the boot: on timeout or error the fallback font is used.
+    // On timeout or error the fallback font is used.
     const fonts = Promise.all(
       FONTS.map((font, i) =>
         withTimeout(document.fonts.load(font), FONT_TIMEOUT_MS, font)
@@ -141,7 +129,6 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
       },
     );
 
-    // Critical assets go through the game's renderer hook (which loads the renderer through import()).
     const { preload, warmup } = startup;
     const assets = !game.preload.length
       ? Promise.resolve()
@@ -159,8 +146,7 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
           },
         );
 
-    // Renderer games: prepare the renderer (Pixi probes WebGL and starts the GPU process) now, while the
-    // network is busy, instead of at stage creation. Never fails the boot: the stage handles a missing renderer.
+    // Probe WebGL and start the GPU process while the network is busy; the stage handles a missing renderer.
     const warm = warmup
       ? setTimeout(() => {
           warmup()
@@ -180,7 +166,7 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
         setState({ stage: 'error', code: error instanceof BootFailure ? error.code : 'SESSION_INVALID' });
       },
     );
-    // Operators change the language the way PBF passes it: in the URL (hash or query). No reload needed.
+    // Operators switch language through the URL hash without a reload.
     const onHashChange = () => void setLanguage(readLaunchParams().language);
     window.addEventListener('hashchange', onHashChange);
 
@@ -192,7 +178,7 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
     };
   }, [api, game, launch.language]);
 
-  // The screen is mounted (under the overlay). Remove the overlay once its first frame is on screen.
+  // Remove the overlay once the mounted screen's first frame is on screen.
   const waiting = state.stage === 'ready' && !state.playable;
   useEffect(() => {
     if (!waiting) return;
@@ -225,7 +211,6 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
     };
   }, [waiting, game]);
 
-  // The screen crashed while rendering (before or after it became playable): show the runtime error screen.
   const onScreenError = () => {
     setState({ stage: 'error', code: 'RUNTIME' });
   };

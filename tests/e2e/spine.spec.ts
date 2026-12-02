@@ -1,7 +1,5 @@
-// Spine in a real browser, through the Spine harness (npm run build:harness, then npm run test:e2e):
-// lazy loading, rendering with real PBF Spine assets, playback (forward, reverse, mix, queue, events), skins, slots,
-// fit, sharing between stages, release, unmount during loading, pause and resume, and that the Pixi and Spine
-// code never reaches Last Man Standing (DOM) or the other games. Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Spine in a real browser via the Spine harness: loading, playback, skins, slots, sharing, release,
+// and that Pixi and Spine code stays out of Last Man Standing and the other games.
 import { type Page, test } from '@playwright/test';
 
 import { expect, openGame, watch } from './helpers';

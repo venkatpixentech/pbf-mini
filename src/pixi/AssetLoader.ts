@@ -1,13 +1,5 @@
-// AssetLoader: adapted from the legacy framework's corelib/models/services/AssetLoader.ts.
-// Kept from it: the asset kinds (images, atlases, sequences, fonts, bitmap fonts), `{res}` asset variants from DeviceProxy,
-// named bundles, the "unknown bundle" error, FontFace loading for canvas fonts, and the rule that a failed load is never
-// remembered as loaded. Changed, and why:
-//  - Ownership: loads are ref-counted leases (AssetRegistry.ts, the lifecycle verified for Spine), so two stages share one
-//    load and the last release frees it. The legacy loader loaded bundles once and kept them for good.
-//  - Failure: each file gets a timeout and one retry (core/boot/loadQueue), a failure rejects the lease's `ready` instead of
-//    only dispatching an event, and a failed or half-loaded asset is cleaned up on release.
-//  - Gone: the hard-wired PBF asset config and bundle names, the WrapperProxy progress calls, the global event bus, sounds
-//    (Phase 5), Spine (SpineAssets.ts) and gif. Progress is the lease's `ready`; background warm-up is acquiring early.
+// Loads plain canvas assets and bundles as ref-counted leases, with a timeout and one retry per file.
+// Adapted from the legacy corelib/models/services/AssetLoader.ts.
 import { Assets } from 'pixi.js';
 
 import { assetUrl } from 'core/boot/assetUrl';
@@ -54,14 +46,14 @@ const backend: AssetBackend<ConcreteAsset> = {
   },
 };
 
-/** Every stage's plain assets share this registry, so one alias loaded by two stages is one load. */
+/** Shared by every stage, so one alias loaded by two stages is one load. */
 export const assetRegistry = createAssetRegistry<ConcreteAsset>(backend, {
   keyOf: (a) => a.alias,
   same: sameAsset,
   label: 'Asset',
 });
 
-/** Takes the assets a stage or scene needs: `ready` resolves when they are all loaded, `release()` gives them back. */
+/** `ready` resolves when all are loaded. */
 export function acquireAssets(defs: AssetDef[]): AssetLease {
   return assetRegistry.acquire(expandAssets(defs, DeviceProxy.config.assetResolution));
 }
@@ -69,7 +61,7 @@ export function acquireAssets(defs: AssetDef[]): AssetLease {
 class AssetLoaderClass {
   private bundles: AssetBundleDef[] = [];
 
-  /** Declares the game's bundles (the legacy initAssets). Validated here, not at load time. */
+  /** Validated here, not at load time. */
   public initAssets(bundles: AssetBundleDef[]): void {
     validateBundles(bundles);
     this.bundles = bundles;
@@ -79,7 +71,7 @@ class AssetLoaderClass {
     return this.bundles.some((b) => b.id === id);
   }
 
-  /** Loads one or more bundles together as a single lease (the legacy loadBundles). Throws for an unknown bundle. */
+  /** One lease for all; throws for an unknown bundle. */
   public acquireBundles(ids: string | string[]): AssetLease {
     const list = typeof ids === 'string' ? [ids] : ids;
     const defs = list.flatMap((id) => findBundle(this.bundles, id).assets);

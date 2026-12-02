@@ -1,7 +1,6 @@
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
-// Higher or Lower backend contract. The mock server implements it today; the real backend must
-// implement the same shapes (docs/09-BACKEND-INTEGRATION.md). The client never decides outcomes or prices,
-// and never decides when a round opens, closes or settles: the server owns the round timeline.
+// Higher or Lower backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
+// The server owns outcomes, prices and the round timeline; the client never decides them.
 import type { Card } from '../pixi/view/CardRevealScene.ts';
 
 export type { Card };
@@ -11,11 +10,7 @@ export type MarketId = 'H1' | 'H2' | 'H3' | 'L1' | 'L2' | 'L3';
 
 export type Market = { id: MarketId; label: string; price: number; available: boolean };
 
-/**
- * The server's timeline for one round, in SERVER time (ms). Betting is open from `opensAt` until `closesAt`; the
- * server rejects picks outside that window and settles the round itself. `serverTime` is when this snapshot was
- * made: the client uses it to learn the server clock (core/round/serverClock) and only to display countdowns.
- */
+/** Server timeline in server ms; picks outside it are rejected. `serverTime` only syncs countdowns. */
 export type RoundTiming = { serverTime: number; opensAt: number; closesAt: number };
 
 export type RoundInfo = { id: string; current: Card; markets: Market[]; timing: RoundTiming };
@@ -27,7 +22,7 @@ export type Outcome = 'won' | 'lost' | 'no-pick';
 
 export type InitResponse = { balance: number; currency: string; stakes: number[]; round: RoundInfo };
 export type PickResponse = { serverTime: number; balance: number; run: Run; pick: MarketId };
-/** The settled round: the same answer however many times it is asked for (settlement happens once, on the server). */
+/** Settled once on the server; asking again returns the same answer. */
 export type ResultResponse = {
   serverTime: number;
   next: Card;
@@ -53,16 +48,9 @@ export { ApiError } from '../../../core/services/apiError.ts';
 
 export interface HigherLowerApi {
   init(): Promise<InitResponse>;
-  /**
-   * Pick a market for the open round. `stake` is used only when no run is active. Re-picking replaces the pick.
-   * `requestId` is created once per user action and reused by retries: the server applies a request id once and
-   * answers a repeat with the original response (a retry after a lost reply never takes the stake twice).
-   */
+  /** `stake` applies only with no active run. Retries reuse `requestId` so the stake is never taken twice. */
   pick(roundId: string, market: MarketId, stake: number, requestId: string): Promise<PickResponse>;
-  /**
-   * The result of a round whose betting has closed. The server settled it at close; asking again returns the same
-   * response. Asking before the server closed the round fails with ROUND_NOT_CLOSED (the client's clock was ahead).
-   */
+  /** Idempotent; fails with ROUND_NOT_CLOSED if asked before the server closed the round. */
   result(roundId: string): Promise<ResultResponse>;
   cashOut(requestId: string): Promise<CashOutResponse>;
 }

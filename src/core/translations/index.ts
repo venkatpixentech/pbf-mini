@@ -1,14 +1,5 @@
-// Translation store, shared by React text and Pixi text.
-//   - one language per page, chosen from the launch parameter (lang / language) among the game's languages
-//     (GameConfig translations.languages), English fallback
-//   - dictionaries are JSON files under public/assets: shared text in common/locale/<lang>.json, a game's own text in
-//     <id>/locale/<lang>.json. Only the selected language is fetched. Shared English is built in (embedded from
-//     common/locale/en.json, its one source), so loading and error screens have text even when nothing can be fetched
-//   - a failed fetch falls back to English (with the game's English when it can be had); the latest switch wins
-//   - live switching: setLanguage() loads the dictionaries, swaps them and notifies subscribers (React hooks,
-//     PixiStage relabelling); no page reload
-//   - missing keys are reported once each (development console by default, replaceable for tests)
-// Plain TypeScript with no React and no Pixi, so it can be used anywhere and checked in Node.
+// Translation store shared by React and Pixi text; no React or Pixi imports so it runs in Node.
+// Shared English is built in so loading and error screens have text even when nothing can be fetched.
 import { setMoneyLocale } from '../services/money.ts';
 import coreEn from '../../../public/assets/common/locale/en.json' with { type: 'json' };
 import { pseudoDictionary } from './pseudo.ts';
@@ -17,14 +8,12 @@ export type Dictionary = Readonly<Record<string, string>>;
 export type Vars = Record<string, string | number>;
 export type CoreKey = keyof typeof coreEn;
 
-/** Fetches `<folder>/locale/<lang>.json` (folder: 'common' or a game id); rejects when it cannot. */
+/** Fetches `<folder>/locale/<lang>.json`; folder is 'common' or a game id. */
 export type DictionaryFetcher = (folder: string, lang: string) => Promise<Dictionary>;
 
-/** Where dictionaries come from. Shared English is built in; everything else is fetched. */
 export type TranslationSources = {
-  /** The languages the game supports (always including 'en'). */
   languages: readonly string[];
-  /** The game's folder when it has its own text (GameConfig translations.gameText). */
+  /** Set only when the game has its own text. */
   game?: string;
   fetchDictionary: DictionaryFetcher;
 };
@@ -42,7 +31,7 @@ let onMissing: (message: string) => void = (message) => {
   if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) console.warn(`[translations] ${message}`);
 };
 
-/** Replaces how missing keys are reported (the default is a development-only console warning). */
+/** The default reporter is a dev-only console warning. */
 export function setMissingKeyHandler(handler: (message: string) => void) {
   onMissing = handler;
   reported.clear();
@@ -67,7 +56,7 @@ const interpolate = (text: string, vars?: Vars): string =>
     return whole;
   });
 
-/** Looks a key up in the selected language, then in English; an unknown key returns itself. */
+/** Falls back to English; an unknown key returns itself. */
 export function translate(key: string, vars?: Vars): string {
   let text = selected[key];
   if (text === undefined) {
@@ -81,10 +70,10 @@ export function translate(key: string, vars?: Vars): string {
   return interpolate(text, vars);
 }
 
-/** True when `text` is a known dictionary key (used to accept either a key or plain text). */
+/** Lets callers accept either a key or plain text. */
 export const hasKey = (text: string): boolean => text in selected || text in base;
 
-// Fetched dictionaries, kept for live switching back and forth. A failed fetch is forgotten, so it is tried again.
+// Kept for live switching; a failed fetch is forgotten so it is retried.
 const cache = new Map<string, Promise<Dictionary>>();
 const fetchOnce = (from: TranslationSources, folder: string, lang: string): Promise<Dictionary> => {
   const key = `${folder}/${lang}`;
@@ -99,7 +88,7 @@ const fetchOnce = (from: TranslationSources, folder: string, lang: string): Prom
   return found;
 };
 
-/** Shared English (built in) plus the game's English when it can be fetched; never rejects. */
+/** Never rejects. */
 async function englishOf(from: TranslationSources): Promise<Dictionary> {
   if (!from.game) return coreEn;
   const game = await fetchOnce(from, from.game, 'en').catch((error: unknown) => {
@@ -109,7 +98,7 @@ async function englishOf(from: TranslationSources): Promise<Dictionary> {
   return { ...coreEn, ...game };
 }
 
-/** Rejects when a selected language's dictionary cannot be fetched (the caller falls back to English). */
+/** Rejects on a failed fetch; the caller falls back to English. */
 async function buildDictionaries(lang: string, from: TranslationSources) {
   const english = await englishOf(from);
   if (lang === 'en') return { base: english, selected: english };
@@ -121,32 +110,30 @@ async function buildDictionaries(lang: string, from: TranslationSources) {
   return { base: english, selected: { ...core, ...game } };
 }
 
-/** The pseudo test language is a development and test tool: production builds never offer or activate it. */
+/** Production builds never offer the pseudo test language. */
 const pseudoAllowed = (): boolean => (import.meta as { env?: { PROD?: boolean } }).env?.PROD !== true;
 
-/** The game's languages (plus the pseudo test language outside production). */
 export const availableLanguages = (from: TranslationSources = sources): string[] => [
   ...new Set(['en', ...(pseudoAllowed() ? [PSEUDO_LANGUAGE] : []), ...from.languages]),
 ];
 
-/** Chooses the language to use for a request: the requested one when available, else English. */
 export function resolveLanguage(requested: string | null | undefined, from: TranslationSources = sources): string {
   const lang = normalizeLanguage(requested);
   return availableLanguages(from).includes(lang) ? lang : 'en';
 }
 
-/** Registers the sources and activates a language. Resolves to the language actually used. */
+/** Resolves to the language actually used. */
 export async function initTranslations(
   requested: string | null | undefined,
   from: TranslationSources,
 ): Promise<string> {
-  // dictionaries belong to their sources (the same sources again, e.g. React StrictMode's second boot, keep them)
+  // Same sources again (e.g. StrictMode's second boot) keep the cache.
   if (from.game !== sources.game || from.fetchDictionary !== sources.fetchDictionary) cache.clear();
   sources = from;
   return activate(resolveLanguage(requested, from));
 }
 
-/** Switches language without a reload. Unknown languages fall back to English. Resolves to the language used. */
+/** No reload; unknown languages fall back to English. */
 export async function setLanguage(requested: string | null | undefined): Promise<string> {
   return activate(resolveLanguage(requested, sources));
 }
@@ -174,12 +161,10 @@ async function activate(lang: string): Promise<string> {
 
 export const getLanguage = (): string => language;
 
-/** Calls `listener` after every language switch. Returns the unsubscribe function. */
 export function onLanguageChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-/** Numbers in the selected language's format. */
 export const formatNumber = (value: number, options?: Intl.NumberFormatOptions): string =>
   new Intl.NumberFormat(localeOf(language), options).format(value);

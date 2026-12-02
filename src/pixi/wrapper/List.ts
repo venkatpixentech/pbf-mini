@@ -1,4 +1,4 @@
-// List: adapted from the legacy framework's corelib/pixiwrapper/List.ts. Same layout options (horizontal, vertical, padding, margin); strict-mode typing only.
+// Lays children out in a row, column or wrapping grid. Adapted from the legacy corelib/pixiwrapper/List.ts.
 import { Container, ContainerChild } from 'pixi.js';
 
 export type ListType = 'horizontal' | 'vertical';
@@ -16,35 +16,14 @@ export type ListOptions<C extends ContainerChild = ContainerChild> = {
   items?: C[];
 };
 
-/**
- * Container-based component for arranging Pixi containers one after another based on their sizes.
- *
- * Type option is used to set the direction of the arrangement.
- *
- * If type is not specified, it will be acting like a bidirectional, items will be arranged to fit horizontally,
- * after there is no space left, new line will be started, so items will be arranged like `inline-block` in css.
- *
- * It is used inside elements with repeatable content, like {@link Select} or {@link ScrollBox}.
- * @example
- * const list = new List({
- *    children: [
-        new Graphics().rect(0, 0, 50, 50).fill(0x000000),
-        new Graphics().rect(0, 0, 50, 50).fill(0xFFFFFF),
- *    ],
- * });
- *
- * list.addChild(new Graphics().rect(0, 0, 50, 50)).fill(0x000000);
- */
+/** Without a type, items wrap like CSS `inline-block` within the parent's width. */
 export class List<C extends ContainerChild = ContainerChild> extends Container<C> {
   protected options?: { type?: ListType } & ListOptions<C>;
 
-  /** Container, that holds all inner elements. */
   view!: Container;
 
-  /** Arrange direction. */
   protected _type!: ListType;
 
-  /** Returns all arranged elements. */
   override readonly children: C[] = [];
 
   constructor(options?: { type?: ListType } & ListOptions<C>) {
@@ -60,10 +39,6 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     this.on('childAdded', () => this.arrangeChildren());
   }
 
-  /**
-   * Initiates list component.
-   * @param options
-   */
   init(options?: { type?: ListType } & ListOptions<C>) {
     this.options = options;
 
@@ -76,45 +51,25 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     }
   }
 
-  /**
-   * Set items arrange direction.
-   * @param type - Arrange direction.
-   */
   set type(type: ListType) {
     this._type = type;
     this.arrangeChildren();
   }
 
-  /**
-   * Get items arrange direction.
-   * @returns Arrange direction.
-   */
   get type(): ListType {
     return this._type;
   }
 
-  /**
-   * Set element margin.
-   * @param margin - Margin between elements.
-   */
   set elementsMargin(margin: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.elementsMargin = margin;
     this.arrangeChildren();
   }
 
-  /**
-   * Get element margin.
-   * @returns Margin between elements.
-   */
   get elementsMargin(): number {
     return this.options?.elementsMargin ?? 0;
   }
 
-  /**
-   * Set padding, overriding all padding options.
-   * @param padding - Padding surrounding list elements and its border.
-   */
   set padding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.padding = padding;
@@ -127,18 +82,10 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     this.arrangeChildren();
   }
 
-  /**
-   * Get padding.
-   * @returns Padding surrounding list elements and its border.
-   */
   get padding(): number {
     return this.options?.padding ?? 0;
   }
 
-  /**
-   * Set vertical padding, overriding all top and bottom padding options.
-   * @param padding - Vertical padding between list border and its elements.
-   */
   set vertPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.vertPadding = padding;
@@ -147,18 +94,10 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     this.arrangeChildren();
   }
 
-  /**
-   * Get vertical padding.
-   * @returns Vertical padding between list border and its elements.
-   */
   get vertPadding(): number {
     return this.options?.vertPadding ?? this.padding ?? 0;
   }
 
-  /**
-   * Set horizontal padding, overriding all left and right padding options.
-   * @param padding - Horizontal padding between list border and its elements.
-   */
   set horPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.horPadding = padding;
@@ -167,90 +106,50 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     this.arrangeChildren();
   }
 
-  /**
-   * Get horizontal padding.
-   * @returns Horizontal padding between list border and its elements.
-   */
   get horPadding(): number {
     return this.options?.horPadding ?? this.padding ?? 0;
   }
 
-  /**
-   * Set left padding.
-   * @param padding - Left padding between list border and its elements.
-   */
   set leftPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.leftPadding = padding;
     this.arrangeChildren();
   }
 
-  /**
-   * Get left padding.
-   * @returns Left padding between list border and its elements.
-   */
   get leftPadding(): number {
     return this.options?.leftPadding ?? this.horPadding;
   }
 
-  /**
-   * Set right padding.
-   * @param padding - Right padding between list border and its elements.
-   */
   set rightPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.rightPadding = padding;
     this.arrangeChildren();
   }
 
-  /**
-   * Get right padding.
-   * @returns Right padding between list border and its elements.
-   */
   get rightPadding(): number {
     return this.options?.rightPadding ?? this.horPadding;
   }
 
-  /**
-   * Set top padding.
-   * @param padding - Top padding between list border and its elements.
-   */
   set topPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.topPadding = padding;
     this.arrangeChildren();
   }
 
-  /**
-   * Get top padding.
-   * @returns Top padding between list border and its elements.
-   */
   get topPadding(): number {
     return this.options?.topPadding ?? this.vertPadding;
   }
 
-  /**
-   * Set bottom padding.
-   * @param padding - Bottom padding between list border and its elements.
-   */
   set bottomPadding(padding: number) {
     if (!this.options) throw new Error('List has not been initiated!');
     this.options.bottomPadding = padding;
     this.arrangeChildren();
   }
 
-  /**
-   * Get bottom padding.
-   * @returns Bottom padding between list border and its elements.
-   */
   get bottomPadding(): number {
     return this.options?.bottomPadding ?? this.vertPadding;
   }
 
-  /**
-   * Arrange all elements basing in their sizes and component options.
-   * Can be arranged vertically, horizontally or bidirectional.
-   */
   public arrangeChildren() {
     let maxHeight = 0;
     let x = this.leftPadding;
@@ -299,10 +198,7 @@ export class List<C extends ContainerChild = ContainerChild> extends Container<C
     });
   }
 
-  /**
-   * Removes items from the list. (Does not destroy them)
-   * @param itemID - Item to remove (starting from 0).
-   */
+  /** Removes without destroying. */
   removeItem(itemID: number) {
     const child = this.children[itemID];
 

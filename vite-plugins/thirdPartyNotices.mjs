@@ -1,7 +1,5 @@
-// Ships the licence text of third-party code that ends up in a build. The minifier strips licence comments, and the
-// Spine Runtimes License requires its notice to accompany redistributed products, so a build that contains the Spine
-// runtime gets a THIRD-PARTY-NOTICES.txt next to index.html with the licence files of those packages.
-// Add a package here when its licence asks for its notice to travel with the code.
+// Writes THIRD-PARTY-NOTICES.txt for bundled packages whose licence must travel with the code (the minifier strips
+// licence comments). The Spine Runtimes License requires it; add a package here when its licence asks the same.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

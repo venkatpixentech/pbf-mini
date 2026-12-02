@@ -1,6 +1,5 @@
-// The host page of the host harness. It embeds the game in an iframe (`child=` is the game's full URL, on another origin) and records
-// every message the game posts to it, with the sender's origin and whether it came from the game's window. `rogue=` is a list of
-// extra frame URLs (other origins, or the host's own) that a test drives to post messages at the game.
+// Host harness page: frames the game (`child=`) and records every message it posts, with origin and source.
+// `rogue=` lists extra frames a test uses to post messages at the game.
 const q = new URLSearchParams(location.search);
 
 type Seen = { origin: string; fromGame: boolean; data: unknown };

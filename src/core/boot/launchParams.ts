@@ -1,9 +1,5 @@
-// Launch parameters, read the way PBF reads them: operators open the game with a query string in the URL
-// (PBF reads it from the hash, `#/home?token=...`); the plain query string is accepted too.
-// The token is passed to the backend only; it is never logged or stored. On the first read it is kept in memory for
-// the session and removed from the address bar (query and hash), so it does not stay in history, bookmarks or
-// screenshots; every other parameter and the hash path are kept. Later reads (a language change in the hash) return
-// the token captured at launch.
+// Launch parameters from the URL hash (`#/home?token=...`, as PBF does) or query string.
+// Security: the token is kept in memory only and stripped from the address bar so it never stays in history.
 
 export type LaunchParams = {
   token: string | null;
@@ -20,7 +16,6 @@ const hashSplit = (hash: string) => {
   return at < 0 ? { path: hash, query: '' } : { path: hash.slice(0, at), query: hash.slice(at + 1) };
 };
 
-/** The parameters in the URL as they are (token included). */
 export function parseLaunchParams(location: UrlParts): LaunchParams {
   const q = new URLSearchParams(location.search);
   new URLSearchParams(hashSplit(location.hash).query).forEach((value, key) => q.set(key, value)); // hash wins, as in PBF
@@ -37,7 +32,7 @@ export function parseLaunchParams(location: UrlParts): LaunchParams {
   };
 }
 
-/** The query and hash without `token`, other parameters and the hash path kept; null when there is no token. */
+/** Null when there is no token. */
 export function stripToken(location: UrlParts): UrlParts | null {
   const search = new URLSearchParams(location.search);
   const { path, query } = hashSplit(location.hash);
@@ -52,7 +47,7 @@ export function stripToken(location: UrlParts): UrlParts | null {
 
 type LaunchEnv = { location: UrlParts & { pathname: string }; replaceUrl(url: string): void };
 
-/** A reader that captures the token on its first call and removes it from the URL on every call. */
+/** Captures the token on the first call; later reads (e.g. a hash language change) return that token. */
 export function createLaunchReader(env: LaunchEnv): () => LaunchParams {
   let token: string | null | undefined; // undefined: not captured yet
   return () => {
@@ -66,7 +61,6 @@ export function createLaunchReader(env: LaunchEnv): () => LaunchParams {
 
 let browserReader: (() => LaunchParams) | undefined;
 
-/** The launch parameters of this page (token captured at the first call, then kept in memory only). */
 export function readLaunchParams(): LaunchParams {
   browserReader ??= createLaunchReader({
     location: window.location,

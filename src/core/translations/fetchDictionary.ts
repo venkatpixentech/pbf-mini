@@ -1,6 +1,4 @@
-// Browser side of the translation loader: fetches public/assets/<folder>/locale/<lang>.json through assetUrl (valid
-// from any deployment path, with the content-hash version), and rejects a file that is missing or broken, so the
-// store falls back to English instead of showing raw keys.
+// Browser dictionary fetcher; rejects a missing or broken file so the store falls back to English, not raw keys.
 import { assetUrl } from 'core/boot/assetUrl';
 
 import { dictionaryProblems } from './dictionary';

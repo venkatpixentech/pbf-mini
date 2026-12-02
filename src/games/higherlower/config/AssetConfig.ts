@@ -1,6 +1,5 @@
-// Higher or Lower: every local file the game loads. The fonts and every image the card scene draws on the first screen
-// are marked preload, so the boot loads them first. The badge atlas is a game asset (cut from PBF's progressHub atlas: 28 KB
-// instead of 150 KB); the flags and stat icons are PBF's shared asset pack.
+// Every local file Higher or Lower loads; preload marks what the first screen needs.
+// The badge atlas is cut from the PBF progressHub atlas (28 KB instead of 150 KB).
 import type { AssetConfig } from '../../../core/config/gameConfig.ts';
 import { NATIONS } from '../pixi/config/cardReveal.config.ts';
 

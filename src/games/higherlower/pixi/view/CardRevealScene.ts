@@ -29,13 +29,13 @@ export type Card = {
 export type CardRevealProps = { current: Card; next: Card | null; celebrate: string | null };
 export type CardRevealEvent = { type: 'REVEAL_DONE'; ovr: number; tier: Tier };
 
-/** The stage's assets: the images config/AssetConfig.ts marks preload (fonts are registered by the boot, not the stage). */
+/** Images marked preload in config/AssetConfig.ts (fonts are registered by the boot, not the stage). */
 export const CARD_REVEAL_ASSETS: StageAsset[] = preloadAssets(assetConfig);
 
 const { timings: T, layout } = cardRevealConfig;
 const { width: W, height: H } = CARD;
 
-/** Builds the card face from the FACE config; every part keeps its config id so the reveal can animate it. */
+/** Every part keeps its FACE config id so the reveal can animate it. */
 const cardFace = (card: Card) =>
   buildElements(FACE, {
     ...card,
@@ -52,16 +52,16 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
   private left = new Container();
   private right = new Container();
   private vs = buildElements(VS);
-  /** The face-down card, built once and reused every time the right slot goes back to face down. */
+  /** Built once and reused whenever the right slot goes face down. */
   private back = cardBack();
   private shown: CardRevealProps | null = null;
-  /** Stops the reveal in progress (if any). One reveal runs at a time. */
+  /** Stops the reveal in progress; one reveal runs at a time. */
   private stopFlip: (() => void) | null = null;
-  /** The win confetti in progress, and the round it was started for. It is drawn inside this stage. */
+  /** Win confetti in progress and the round it was started for. */
   private burst: { stop(): void } | null = null;
   private celebrated: string | null = null;
   private disposed = false;
-  /** Resolution card text is drawn at when cards grow above scale 1 (canvas resolution times scale); null: the canvas resolution. */
+  /** Card text resolution when cards scale above 1; null follows the canvas resolution. */
   private textResolution: number | null = null;
 
   init(ctx: SceneContext<CardRevealEvent>, props: CardRevealProps) {
@@ -85,7 +85,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
     this.celebrate(props.celebrate);
   }
 
-  /** One burst per won round; leaving the result (null or another round) ends it, as unmounting did before. */
+  /** One burst per won round; leaving the result ends it. */
   private celebrate(round: string | null) {
     if (round === this.celebrated) return;
     this.celebrated = round;
@@ -109,7 +109,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
     }
   }
 
-  /** Draws every text under root at the current text resolution, so cards scaled above 1 stay sharp. */
+  /** Keeps text sharp on cards scaled above 1. */
   private sharpen(root: ContainerType) {
     // Pixi accepts null (follow the renderer) at run time; its typings only declare number
     if (root instanceof Text) root.resolution = this.textResolution as number;
@@ -117,8 +117,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
   }
 
   destroy() {
-    // Safe before or after the stage tears down: once `disposed` is set it only removes the ticker callback
-    // and touches no display object.
+    // Safe before or after stage teardown: once disposed it only removes the ticker callback.
     this.disposed = true;
     this.burst?.stop();
     this.burst = null;
@@ -127,7 +126,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
     if (!this.back.destroyed) this.back.destroy({ children: true }); // may be detached while a face is shown
   }
 
-  /** Stops the reveal in progress. Idempotent. An interrupted reveal is fully reset: the slot goes back to the face-down card. */
+  /** Idempotent; an interrupted reveal resets the slot to the face-down card. */
   private cancelFlip() {
     const stop = this.stopFlip;
     this.stopFlip = null;
@@ -136,7 +135,7 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
     if (!this.disposed) this.showBack();
   }
 
-  /** Reveal finished normally: stop the ticker and keep the revealed face. */
+  /** Reveal finished: stop the ticker, keep the revealed face. */
   private finishFlip() {
     this.stopFlip?.();
     this.stopFlip = null;
@@ -148,18 +147,14 @@ export class CardRevealScene implements PixiScene<CardRevealProps, CardRevealEve
     slot.addChild(content);
   }
 
-  /** Face-down card in the right slot, unsquashed, reusing the same objects. No-op if already shown. */
+  /** Face-down, unsquashed card in the right slot, reusing the same objects. */
   private showBack() {
     if (this.disposed || this.right.destroyed) return;
     if (this.right.children.length !== 1 || this.right.children[0] !== this.back) this.swap(this.right, this.back);
     this.right.scale.x = this.right.scale.y; // undo a half-finished flip squash
   }
 
-  /**
-   * Staged reveal (all timings in cardReveal.config.ts): flip, badge pops in, name slides up, position fades,
-   * team (flag + club) fades, stats fade in together, OVR rolls through random values and lands with a pop,
-   * then REVEAL_DONE.
-   */
+  /** Staged reveal (timings in cardReveal.config.ts), ending with REVEAL_DONE. */
   private flip(card: Card) {
     const ticker = this.ctx.app.ticker;
     this.showBack(); // every reveal starts from the same state: face down, unsquashed

@@ -1,5 +1,4 @@
-/* Last Man Standing on the core GameLayout (compact playable unit + scrolling info); PBF tokens from
-   src/styles.css. Each screen (setup, play, match, banked) fills the same slots. */
+/* Last Man Standing on the core GameLayout; each screen (setup, play, match, banked) fills the same slots. */
 .lastmanstanding {
   --lms-home: var(--status-win);
   --lms-draw: #6e6585;
@@ -1075,9 +1074,7 @@
   border-top: 0;
 }
 
-/* Small frames (narrow embeds, tiny windows): the shared header and stake chips compact themselves (styles.css).
-   Setup: one option per row. Fixtures: each team stacks badge, name and tag, and the ATT/DEF/CRE comparison moves
-   to its own line under the two teams instead of squeezing between them. */
+/* Small frames: one setup option per row; fixtures stack each team and move the ATT/DEF/CRE comparison below. */
 @container pbf-frame (max-width: 260px) {
   .lms-options {
     grid-template-columns: minmax(0, 1fr);
@@ -1150,8 +1147,7 @@
   }
 }
 
-/* Micro frames (about 200 x 200, shared tokens in styles.css): the stats are one thin row, the lock bar keeps a
-   one-line hint and both actions, and the fixtures list scrolls inside the stage. */
+/* Micro frames (about 200 x 200): one-row stats, a one-line lock bar hint, fixtures scroll inside the stage. */
 @container pbf-frame (max-height: 260px) {
   .lastmanstanding .pbf-play-head {
     gap: var(--pbf-micro-gap);
@@ -1205,9 +1201,7 @@
   }
 }
 
-/* Wide frames (laptops and desktops, shared wide tier in styles.css): the game week's fixtures fill the left column in
-   two columns of match cards (the stage scrolls on its own if the week is long); the side column keeps the current
-   pick and the Play / Cash out actions in view, with the prize ladder, planner and team grid scrolling below them. */
+/* Wide frames: fixtures fill the left column in two columns; the side column keeps the pick and actions in view. */
 @container pbf-frame (min-width: 900px) and (min-height: 560px) {
   .lms-fixtures {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));

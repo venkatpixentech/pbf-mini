@@ -1,14 +1,5 @@
-// npm run new-game <id> "<Game Title>" [-- --scene] [--sound]   (id: lowercase letters and digits only)
-// Creates src/games/<id> with a working placeholder game (mock backend, self-check, screen) and the five config files
-// every game has (config/GameConfig.ts, AssetConfig.ts, SoundLoadConfig.ts, StatesConfig.ts, UIConfig.ts), registers
-// its self-check in package.json, and formats it. Replace the placeholder play() rules with the real game
-// (docs/03-GAME-DEVELOPMENT-GUIDE.md).
-//   (every game) English text in public/assets/<id>/locale/en.json with a typed translator (translations/index.ts).
-//   (no flag)  React only: no Pixi, no audio; SoundLoadConfig declares no sounds.
-//   --scene    adds a Pixi scene: pixi/config/game.config.ts, pixi/config/config.check.ts, pixi/view/<Name>Scene.ts, and the
-//              screen draws it in a <PixiStage critical>. The game's renderer becomes 'pixi'.
-//   --sound    wires audio: public/assets/<id>/sounds/, SoundLoadConfig is passed to useSound, and the screen plays sounds
-//              and shows a React mute button. Works with or without --scene (audio never needs Pixi).
+// npm run new-game <id> "<Game Title>" [-- --scene] [--sound]: scaffolds a placeholder game in src/games/<id>.
+// No flag is React only; --scene adds a Pixi scene (renderer 'pixi'); --sound wires audio (never needs Pixi).
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -49,11 +40,11 @@ const Pascal =
     .join('') || id[0].toUpperCase() + id.slice(1);
 const fill = (text) => text.replaceAll('__ID__', id).replaceAll('__TITLE__', title).replaceAll('__PASCAL__', Pascal);
 
-// The optional parts. Each placeholder in the base files below is replaced by its piece when the flag is on, or by nothing.
+// Each placeholder below becomes its piece when the flag is on, or nothing.
 const pieces = {
   __STARTUP_IMPORT__: scene ? "import { pixiStartup } from 'pixi/startup';\n" : '',
   __STARTUP__: scene
-    ? '  startup: pixiStartup, // preloads, warms Pixi and waits for the critical stage, all through import()\n'
+    ? '  startup: pixiStartup, // loads Pixi only through import()\n'
     : '',
   __RENDERER__: scene ? 'pixi' : 'dom',
   __SOUND_IMPORT__: sound ? "\nimport { useSound, useSoundSettings } from 'core/audio/react';" : '',
@@ -65,14 +56,14 @@ const pieces = {
       ? "import { __ID__Canvas } from './pixi/config/game.config';\nimport { __PASCAL__Scene } from './pixi/view/__PASCAL__Scene';\n"
       : '') + (sound ? "import { soundLoadConfig } from './config/SoundLoadConfig';\n" : ''),
   __SOUND_HOOKS__: sound
-    ? "  // Audio is optional and lazy: useSound loads the sound code and files after the screen, and unlocks on the first tap or key.\n  const sound = useSound(soundLoadConfig, { storageKey: uiConfig.storage.sound });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
+    ? "  // Audio loads lazily after the screen and unlocks on the first tap or key.\n  const sound = useSound(soundLoadConfig, { storageKey: uiConfig.storage.sound });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
     : '',
   __ASSET_HINT__: scene
-    ? '\n// Mark the images the first scene draws with preload: true; the boot loads them before the overlay lifts.'
+    ? '\n// Mark images the first scene draws preload: true so they load before the overlay lifts.'
     : '',
   __SOUND_STORAGE__: sound ? "  storage: { sound: 'pbf-__ID__:sound-v1' }, // where the player's mute choice is kept\n" : '',
   __SOUND_ENTRIES__: sound
-    ? "    // one entry per file (name without extension): public/assets/__ID__/sounds/mp3/<name>.mp3 and ogg/<name>.ogg\n    // { name: 'play', playEvents: ['PLAY'] },\n"
+    ? "    // one entry per file: public/assets/__ID__/sounds/mp3/<name>.mp3 and ogg/<name>.ogg\n    // { name: 'play', playEvents: ['PLAY'] },\n"
     : '',
   __SOUND_PLAY__: sound ? "      sound?.manager.handle('PLAY');\n" : '',
   __SCENE_STAGE__: scene
@@ -85,9 +76,7 @@ const pieces = {
 const withPieces = (text) => Object.entries(pieces).reduce((t, [key, value]) => t.replaceAll(key, value), text);
 
 const files = {
-  'index.ts': `// Game entry: the only file the core reads. Everything else in this folder belongs to the game.
-// Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen. Identity and
-// assets come from config/ (GameConfig.ts, AssetConfig.ts), the game's source of truth.
+  'index.ts': `// Game entry: the only file the core reads. It is in the boot bundle, so keep imports light.
 import { gameFonts, preloadAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 __STARTUP_IMPORT__import { mockInitError } from 'core/services/mockTransport';
@@ -100,15 +89,15 @@ export default defineGame({
   id: gameConfig.id,
   title: gameConfig.title,
   renderer: gameConfig.renderer,
-  translations: gameConfig.translations, // languages and the game's own text (docs/08-TRANSLATIONS.md)
-  fonts: gameFonts(assetConfig), // the fonts config/AssetConfig.ts declares
-__STARTUP__  preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
-  // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
+  translations: gameConfig.translations, // docs/08-TRANSLATIONS.md
+  fonts: gameFonts(assetConfig),
+__STARTUP__  preload: preloadAssets(assetConfig),
+  // MOCK: replace with the real backend client (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
 });
 `,
-  'config/GameConfig.ts': `// __TITLE__: identity and game settings. index.ts registers the game with the shared boot from this file.
+  'config/GameConfig.ts': `// __TITLE__: identity and game settings, registered by index.ts.
 import type { GameConfig } from '../../../core/config/gameConfig.ts';
 
 export const gameConfig = {
@@ -117,22 +106,20 @@ export const gameConfig = {
   version: '0.1.0',
   // 'pixi' when the first screen has a <PixiStage critical>; 'dom' keeps Pixi out of the build entirely
   renderer: '__RENDERER__',
-  // English only to start; add a language by adding public/assets/common/locale/<lang>.json and
-  // public/assets/__ID__/locale/<lang>.json and listing it here
+  // a new language needs common/locale/<lang>.json and __ID__/locale/<lang>.json under public/assets
   translations: { languages: ['en'], gameText: true },
   // settings the screens share; outcomes, prices and the balance always come from the API
   settings: {},
 } as const satisfies GameConfig;
 `,
-  'config/AssetConfig.ts': `// __TITLE__: every local file the game loads, under public/assets (its own __ID__/... or the shared common/...).
-// The build fails when a declared file is missing.__ASSET_HINT__
+  'config/AssetConfig.ts': `// __TITLE__: every local file the game loads, under public/assets. A missing file fails the build.__ASSET_HINT__
 import type { AssetConfig } from '../../../core/config/gameConfig.ts';
 
 export const assetConfig = {
   // titles and numbers use display, everything else body (CSS and Pixi text follow both)
   fonts: { display: 'Degular', body: 'Avenir Next' },
   assets: [
-    // fonts: preload ones are loaded before the first screen; a game's own font goes in public/assets/__ID__/fonts/
+    // a game's own font goes in public/assets/__ID__/fonts/
     { alias: 'degularBlack', src: 'common/fonts/Degular-Black.woff2', font: ['Degular', 900], preload: true },
     { alias: 'degularBold', src: 'common/fonts/Degular-Bold.woff2', font: ['Degular', 700], preload: true },
     { alias: 'avenirRegular', src: 'common/fonts/AvenirNextLTPro-Regular.woff2', font: ['Avenir Next', 400], preload: true },
@@ -151,8 +138,7 @@ export const soundLoadConfig = {
 __SOUND_ENTRIES__  ],
 } satisfies SoundLoadConfig;
 `,
-  'config/StatesConfig.ts': `// __TITLE__: the states the screen shows and the moves between them. The screen refuses any other move.
-// The mock API decides every outcome and balance; these states only follow its answers.
+  'config/StatesConfig.ts': `// __TITLE__: screen states and allowed moves. The API decides outcomes; states only follow its answers.
 import { defineStates } from '../../../core/config/gameConfig.ts';
 
 export const statesConfig = defineStates({
@@ -176,8 +162,7 @@ export const uiConfig = {
   sections: {},
 __SOUND_STORAGE__} satisfies UIConfig;
 `,
-  'translations/index.ts': `// Typed translator for __TITLE__: keys are this game's dictionary (public/assets/__ID__/locale/en.json) plus the
-// shared keys. useT() for React components, t for other code.
+  'translations/index.ts': `// Typed translator: keys are public/assets/__ID__/locale/en.json plus the shared keys.
 import { makeTranslator } from 'core/translations/react';
 
 import type en from '../../../../public/assets/__ID__/locale/en.json';
@@ -233,8 +218,8 @@ export function __PASCAL__Screen({ api, init }: GameScreenProps<__PASCAL__Api, I
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<PlayResponse | null>(null);
   const { message, setMessage, fail } = useApiMessage(ERROR_TEXT);
-  const t = useT(); // text from public/assets/__ID__/locale/<lang>.json
-  // the states of config/StatesConfig.ts: a move the config does not list is refused (and logged)
+  const t = useT();
+  // a move StatesConfig does not list is refused and logged
   const [, setState] = useState<__PASCAL__State>(statesConfig.initial);
   const go = (next: __PASCAL__State) =>
     setState((current) => {
@@ -260,8 +245,7 @@ __SOUND_PLAY__    } catch (e) {
     }
   };
 
-  // Compact layout (docs/06-RESPONSIVE-GAME-LAYOUT.md): header + stage + controls fit in about half the
-  // screen and never scroll; rules, history and feeds go in info.
+  // Header, stage and controls fit about half the screen without scrolling; rules and history go in info.
   return (
     <GameLayout
       className="__ID__"
@@ -290,8 +274,8 @@ __SOUND_BUTTON__        </>
   );
 }
 `,
-  'api/types.ts': `// __TITLE__ backend contract. The mock server implements it today; the real backend must implement
-// the same shapes. The client never decides outcomes, prices or balance.
+  'api/types.ts': `// __TITLE__ backend contract: the mock implements it now, the real backend must match.
+// The client never decides outcomes, prices or balance.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 
 export type InitResponse = { balance: number; currency: string; stakes: number[] };
@@ -305,8 +289,8 @@ export interface __PASCAL__Api {
   play(stake: number): Promise<PlayResponse>;
 }
 `,
-  'api/mockServer.ts': `// MOCK BACKEND for __TITLE__. Stands in for the real server until its contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
-// It owns the wallet and every outcome, exactly as the real server must; the UI only renders responses.
+  'api/mockServer.ts': `// MOCK BACKEND for __TITLE__ until the real contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
+// It owns the wallet and every outcome, as the real server must.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
 import { roundMoney } from '../../../core/services/money.ts';
@@ -389,8 +373,8 @@ console.log(\`__ID__ mockServer.check: ok (simulated RTP \${rtp.toFixed(4)})\`);
 
 if (scene) {
   files['pixi/config/game.config.ts'] =
-    `// Pixi config for __TITLE__: what the first screen preloads, the design size the scene lays out in, and the scene's elements.
-// The scene (pixi/view/__PASCAL__Scene.ts) only builds these and reacts to its props. Replace the placeholder panel with the real art.
+    `// Pixi config for __TITLE__: preload list, design size and the scene's elements.
+// The scene only builds these and reacts to props. Replace the placeholder panel with real art.
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 import type { CanvasConfig, ElementConfig } from 'pixi/viewConfig';
 
@@ -398,11 +382,11 @@ import { preloadAssets } from '../../../../core/config/gameConfig.ts';
 import { assetConfig } from '../../config/AssetConfig.ts';
 
 export const __ID__PixiConfig = {
-  preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
+  preload: preloadAssets(assetConfig),
   design: { width: 720, height: 360, fit: 'contain' },
 } satisfies PixiGameConfig;
 
-/** How much of the screen the canvas takes (a share of its height, kept between a minimum and a maximum, in px). */
+/** Canvas height as a percentage of the screen height, clamped in px. */
 export const __ID__Canvas: CanvasConfig = { heightPct: 30, minHeight: 160, maxHeight: 280 };
 
 /** Placeholder art: one panel. The scene tints it on a result. */
@@ -445,7 +429,7 @@ import { __ID__Elements, __ID__PixiConfig } from '../config/game.config';
 /** What React tells the scene. The scene never calls the backend and never decides an outcome. */
 export type __PASCAL__SceneProps = { result: 'won' | 'lost' | null };
 
-/** Placeholder scene: draws the config's elements and tints the panel by the result. Events go to React with ctx.emit. */
+/** Placeholder scene: tints the panel by the result. Events go to React with ctx.emit. */
 export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
   private root = new Container();
 
@@ -472,7 +456,7 @@ export class __PASCAL__Scene implements PixiScene<__PASCAL__SceneProps, never> {
     'const createScene = () => new __PASCAL__Scene();\n\n/** Placeholder screen:',
   );
 }
-// (sound files named in config/SoundLoadConfig.ts are checked, with the declared assets, by scripts/check-configs.ts)
+// sound files named in SoundLoadConfig are checked by scripts/check-configs.ts
 
 for (const [name, content] of Object.entries(files)) {
   const path = `${dir}/${fill(name)}`;
@@ -480,8 +464,7 @@ for (const [name, content] of Object.entries(files)) {
   writeFileSync(path, fill(withPieces(content)));
 }
 
-// the game's own asset folder (shared art stays in public/assets/common), starting with its English text (flat camelCase
-// keys, no prefix); other languages go next to it as <lang>.json
+// English text: flat camelCase keys, no prefix; other languages go next to it as <lang>.json
 mkdirSync(`public/assets/${id}/locale`, { recursive: true });
 const english = {
   play: 'Play',

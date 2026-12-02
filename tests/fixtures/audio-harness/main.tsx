@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- a page entry, not a hot-reloaded module */
-// The audio harness page (DOM only: no Pixi). It starts with one button; the audio panel and the audio service are loaded
-// only when it is pressed, which is what the lazy-loading test watches. `?key=` names the saved settings.
+// Audio harness page (no Pixi): the panel and service load only on the first button press, for the lazy-loading test.
+// `?key=` names the saved settings.
 import { lazy, Suspense, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 

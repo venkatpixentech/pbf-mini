@@ -1,6 +1,4 @@
-// Config of the display harness, laid out like a game's pixi/config/game.config.ts: the assets, bundles and design size
-// the shared core reads, and the view's element list. PBF game 1 art (an atlas and a bitmap font) and a core font stand in
-// for a game's own assets.
+// Display harness config, shaped like a game's game.config.ts. PBF game 1 art and a core font stand in for a game's assets.
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 import type { AssetDef, ElementConfig, InteractionConfig } from 'pixi/viewConfig';
 
@@ -90,10 +88,7 @@ const box = (
   ...(interactive ? { interactive } : {}),
 });
 
-/**
- * The interaction stage: small tappable squares in the 720 x 960 design. `one` and `two` are close together (a gap of 10 design
- * pixels), `pad` has a hit padding, `edge` sits in the top-left corner, `off` starts disabled and `plain` is not interactive.
- */
+/** Interaction stage: `one` and `two` are 10 design px apart, `pad` has hit padding, `off` starts disabled, `plain` is inert. */
 export const tapElements: ElementConfig[] = [
   box('one', 200, 300, 30, 0xff5533, { event: 'one' }),
   box('two', 240, 300, 30, 0x33ff55, { event: 'two' }),

@@ -1,17 +1,5 @@
-// node --experimental-strip-types --no-warnings scripts/check-configs.ts [<gameId> ...]   (no ids: every game)
-// Run by `npm run check` and by `npm run build` before Vite builds a game (the build stops when it fails).
-// For each game it loads the five config files in src/games/<id>/config/ and checks:
-//   - each file exists and exports its config (gameConfig, assetConfig, soundLoadConfig, statesConfig, uiConfig)
-//   - the configs are valid together (core/config/gameConfig.ts validateGameConfigs)
-//   - every file AssetConfig declares (fonts, images, atlases) exists under the assets root, and so does every file a declared JSON atlas
-//     names (its meta.image), so a missing texture fails here and not in the player's browser
-//   - every language GameConfig translations.languages lists has a valid shared dictionary (public/assets/common/locale/<lang>.json)
-//     and, with translations.gameText, a valid game dictionary (<id>/locale/<lang>.json): string values and
-//     exactly the English keys with the same {placeholders}; camelCase keys, and no game key that reuses a
-//     shared key (core/translations/dictionary.ts)
-//   - every sound SoundLoadConfig lists exists in both formats (mp3 and ogg; per-language sounds are named per language
-//     and are not checked here)
-// PBF_ASSETS_ROOT replaces public/assets (tests/build-assets.check.mjs uses it to prove a missing file fails the build).
+// node --experimental-strip-types --no-warnings scripts/check-configs.ts [<gameId> ...] (npm run check and build)
+// Checks each game's configs and their declared assets, dictionaries and sounds. PBF_ASSETS_ROOT replaces public/assets.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -68,8 +56,7 @@ for (const id of ids) {
     for (const file of filesOf(a))
       if (!existsSync(join(assetsRoot, file)))
         problems.push(`src/games/${id}/config/AssetConfig.ts: "${a.alias}" needs ${file}, which is not in the assets`);
-  // translations: every language the game lists has the shared dictionary and, with gameText, the game's own; each
-  // is valid, and every language other than English has exactly the English keys with the same placeholders
+  // every non-English dictionary must have exactly the English keys with the same placeholders
   const readJson = (file: string): unknown => {
     try {
       return JSON.parse(readFileSync(join(assetsRoot, file), 'utf8'));
@@ -93,7 +80,7 @@ for (const id of ids) {
     }
     return english;
   };
-  // shared text first; a game's own keys must not reuse a shared key (both are looked up by the same name)
+  // a game key must not reuse a shared key (both are looked up by the same name)
   const sharedEnglish = asDict(dictionaries('common'));
   if (c.gameConfig.translations.gameText) dictionaries(id, sharedEnglish);
   else if (existsSync(join(assetsRoot, id, 'locale')))

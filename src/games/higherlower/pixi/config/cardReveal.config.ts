@@ -1,6 +1,4 @@
-// Config for the Higher or Lower card canvas. Edit this file to change how much of the screen the canvas
-// takes, where each part of a card sits, its fonts and colours and the reveal timings (assets: config/AssetConfig.ts).
-// CardRevealScene only builds these elements and animates them.
+// Higher or Lower card canvas: card layout, fonts, colours and reveal timings (assets: config/AssetConfig.ts).
 import type { ElementConfig, TextStyleConfig, ViewConfig } from 'pixi/viewConfig';
 
 export type Nation = 'Brazil' | 'England' | 'France' | 'Germany' | 'Italy' | 'Portugal' | 'Spain' | 'Turkey' | 'Random';
@@ -32,7 +30,7 @@ const ink = (
 /** Card size in canvas pixels, centred on its own origin. */
 export const CARD = { width: 150, height: 210, radius: 12 };
 
-/** The data a card face binds: ovr, position, name, club, attack, creativity, defence, tier, nation, face, rim. The tier name is the translated `hol.tier.<tier>`. */
+/** Face binds: ovr, position, name, club, attack, creativity, defence, tier, nation, face, rim. */
 const statCell = (id: string, icon: string, bind: string, x: number): ElementConfig => ({
   type: 'group',
   id,
@@ -148,7 +146,6 @@ export const BACK: ElementConfig[] = [
   },
 ];
 
-/** The VS badge between the two cards. */
 export const VS: ElementConfig[] = [
   {
     type: 'shape',
@@ -173,11 +170,10 @@ export const VS: ElementConfig[] = [
 export const cardRevealConfig = {
   /** Canvas portion: a share of the screen height, kept between min and max (px). */
   canvas: { heightPct: 32, minHeight: 220, maxHeight: 300 },
-  // The assets this canvas draws are declared in config/AssetConfig.ts (the game's single asset list).
-  /** Where the two cards sit: spacing from the centre, how far they may fill the canvas, and the largest scale
-   *  (above 1 on laptops and desktops, where the card area is large; card text is drawn at that scale, so it stays sharp). */
+  // Assets are declared in config/AssetConfig.ts.
+  /** Card spacing and fit; maxScale above 1 grows cards on large screens (text is drawn at that scale). */
   layout: { gap: 0.7, fitWidth: 2.6, fitHeight: 1.2, maxScale: 1.8 },
-  /** Reveal sequence, in milliseconds from the start: flip, badge, name, position, team, stats, tier, OVR roll. */
+  /** Reveal sequence, in ms from the start. */
   timings: {
     flipMs: 450,
     badgeFrom: 600,

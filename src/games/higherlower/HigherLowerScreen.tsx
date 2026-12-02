@@ -27,7 +27,7 @@ import { FTUE_STEPS, hasFtueDone, hasSeenIntro, markFtueDone, markIntroSeen } fr
 import { cardRevealConfig } from './pixi/config/cardReveal.config';
 import { CARD_REVEAL_ASSETS, type CardRevealEvent, CardRevealScene } from './pixi/view/CardRevealScene';
 
-// What is on screen: the phases of config/StatesConfig.ts (the server owns the round; these only follow it).
+// Phases from config/StatesConfig.ts: the server owns the round, these only follow it.
 const PHASES = roundPhases(statesConfig);
 const RESULT_MIN_MS = uiConfig.timing.resultMinMs; // the result stays on screen at least this long
 const isNetworkError = (e: unknown) => !(e instanceof ApiError);
@@ -54,8 +54,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const [history, setHistory] = useState<Card[]>([]);
   const [lastOutcome, setLastOutcome] = useState<ResultResponse['outcome']>('no-pick');
   const [feed, setFeed] = useState<FeedEvent[]>([]);
-  // Splash shown once ever (localStorage, matching the prototype's `seen` flag); then a one-time
-  // 4-step tutorial using the prototype's own coach copy, also shown only once ("ftueDone").
+  // Splash and the 4-step tutorial are each shown once ever (localStorage flags).
   const [introSeen, setIntroSeen] = useState(() => !uiConfig.sections.intro || hasSeenIntro());
   const [ftueStep, setFtueStep] = useState<number | null>(null);
   const settled = useRef<ResultResponse | null>(null);
@@ -79,11 +78,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
   const t = useT();
   const money = (n: number) => formatMoney(n, currency);
 
-  /**
-   * Asks the server for the closed round's result. Settlement already happened on the server; the call is
-   * idempotent, so it is safe to repeat. It retries while the server says the round is not closed yet (this
-   * client's clock estimate was a little ahead) and after network errors, and keeps trying until it succeeds.
-   */
+  /** Settlement already happened on the server; retries on ROUND_NOT_CLOSED (clock ahead) and network errors. */
   const fetchResult = (roundId: string) =>
     guard.run(`result:${roundId}`, async () => {
       for (let attempt = 1; alive.current; attempt++) {
@@ -134,8 +129,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     }
   });
 
-  // Display only: betting ends on screen when server time reaches closesAt (the server has already stopped
-  // accepting picks), and the result gives way to the next round when it opens on the server.
+  // Display only: the server already stops accepting picks at closesAt and opens the next round itself.
   useAtServerTime(clock, phase === 'betting' ? round.timing.closesAt : null, () => {
     if (engine.phase === 'betting') engine.advance();
   });
@@ -151,7 +145,6 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     [engine],
   );
   const { onError: onSceneError, onRecovered: onSceneRecovered } = useStageStatus(setMessage);
-  // `celebrate` is the id of a won round: the scene plays one confetti burst per id (inside the same stage).
   const sceneProps = useMemo(
     () => ({ ...cards, celebrate: phase === 'result' && lastOutcome === 'won' ? round.id : null }),
     [cards, phase, lastOutcome, round.id],

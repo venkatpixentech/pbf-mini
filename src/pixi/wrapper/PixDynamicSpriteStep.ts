@@ -1,14 +1,12 @@
-// The rules behind PixDynamicSprite: which image URLs may be loaded, and how a loaded image is fitted into its bounding rectangle. Plain
-// TypeScript with no Pixi import, so `PixDynamicSprite.check.ts` runs it in Node. The loading and drawing are in PixDynamicSprite.ts.
+// Pure URL and fit rules for PixDynamicSprite.ts; no Pixi import, so it runs in Node.
 import { fitScale } from '../layout.ts';
 
 export type UrlVerdict =
   { ok: true; url: string } | { ok: false; reason: 'empty' | 'invalid' | 'scheme' | 'extension' | 'origin' };
 
 /**
- * Whether an image URL may be requested. It must be an http or https URL (resolved against `base`, so a relative path is the page's own
- * origin), end in a real image file extension (the legacy rule: Pixi cannot pick a parser otherwise and never rejects), and come from the
- * page's own origin or one of `allowedOrigins`. Nothing else is fetched: no `javascript:`, `file:` or credential-carrying URL.
+ * Only http(s) from the page origin or `allowedOrigins`, with no credentials. An image extension is required:
+ * without one Pixi cannot pick a parser and never rejects.
  */
 export function checkImageUrl(raw: string | undefined | null, base: string, allowedOrigins: string[] = []): UrlVerdict {
   if (!raw) return { ok: false, reason: 'empty' };
@@ -30,7 +28,7 @@ export function checkImageUrl(raw: string | undefined | null, base: string, allo
 export type Size = { width: number; height: number };
 export type RectFit = { width: number; height: number; isForced?: boolean };
 
-/** The size to draw an image at inside a bounding rectangle: stretched to it when forced, otherwise scaled to fit (the legacy onImageLoaded). */
+/** Stretched when forced, otherwise scaled to fit. */
 export function imageSizeInRect(image: Size, rect: RectFit): Size {
   if (rect.isForced) return { width: rect.width, height: rect.height };
   const k = fitScale(image, rect, 'contain');

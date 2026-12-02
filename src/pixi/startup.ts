@@ -1,6 +1,4 @@
-// The boot hooks of a Pixi game (core/game/defineGame.ts, RendererStartup), set as `startup: pixiStartup` in its
-// index.ts. index.ts is in the boot bundle, so this file imports no Pixi code: each hook loads it through import().
-// New file, no legacy equivalent: the old framework booted Pixi directly instead of through a renderer-neutral boot.
+// Boot hooks for a Pixi game (`startup: pixiStartup`). It is in the boot bundle, so Pixi loads only via import().
 import type { RendererStartup } from 'core/game/defineGame';
 
 export const pixiStartup: RendererStartup = {

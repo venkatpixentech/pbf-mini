@@ -1,13 +1,5 @@
-// npm run verify-scaffold [-- --fast] [-- --keep]
-// Proves the documented new-game workflow on a clean copy of the project, so nothing in this workspace (node_modules, the legacy
-// reference folder, earlier builds) can make a broken workflow look fine:
-//   1. copies the project without node_modules, legacy, builds or test output into a temp folder,
-//   2. runs `npm ci` there (needs the network; --fast links this workspace's node_modules instead, for a quick local run),
-//   3. scaffolds four games: no flag, --scene, --sound and --scene --sound,
-//   4. runs the structure checks, the type check, lint, and builds each scaffolded game,
-//   5. asserts what each build contains: Pixi only in a lazy chunk of a --scene game (none at all in a React-only build), audio
-//      only in a lazy chunk of a --sound game, and neither in the boot (entry plus static imports) of any of them.
-// Exits 1 on the first failure. The temp folder is removed unless --keep is given.
+// npm run verify-scaffold [-- --fast] [-- --keep]: scaffolds, checks and builds all four new-game variants
+// in a clean temp copy, so local leftovers cannot hide a broken workflow. --fast links node_modules instead of npm ci.
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -60,13 +52,11 @@ for (const v of variants) {
   const want = {
     'pixi/config/game.config.ts': v.pixi,
     'pixi/config/config.check.ts': v.pixi,
-    // the five config files every game has, whatever the flags
     'config/GameConfig.ts': true,
     'config/AssetConfig.ts': true,
     'config/SoundLoadConfig.ts': true,
     'config/StatesConfig.ts': true,
     'config/UIConfig.ts': true,
-    // every game's text is translatable: a typed translator and its English dictionary under public/assets
     'translations/index.ts': true,
   };
   if (!existsSync(join(work, 'public/assets', v.id, 'locale/en.json'))) fail(`${v.id}: no public/assets/${v.id}/locale/en.json`);
@@ -116,8 +106,7 @@ for (const v of variants) {
   const { chunks, boot, screen, hasScreen } = analyse(v.id);
   if (!hasScreen) fail(`${v.id}: no screen chunk in the build`);
   const some = (names, key) => [...names].some((n) => chunks.get(n)[key]);
-  // The boot must never load Pixi or audio. Chunks that exist only to be imported on demand (the boot's lazy warm-up) may be in
-  // the build, so what matters is what the entry and the game screen load together.
+  // Lazy chunks may exist in the build; what matters is what the entry and the screen load statically.
   if (some(boot, 'pixi')) fail(`${v.id}: the boot statically loads Pixi`);
   if (some(boot, 'audio')) fail(`${v.id}: the boot statically loads audio`);
   if (some(screen, 'pixi') !== v.pixi) fail(`${v.id}: the screen ${v.pixi ? 'does not load' : 'loads'} Pixi`);

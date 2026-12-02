@@ -1,30 +1,23 @@
-// The rules behind canvas interaction: tap versus drag, which press belongs to which pointer, and how big a hit area is.
-// Plain TypeScript with no Pixi import, so `Interaction.check.ts` can run it in Node. The wiring to Pixi's pointer events
-// is in UIUtilService.ts (bindInteractions).
-//
-// Units: the movement threshold and the minimum target size are CSS pixels (Pixi's screen coordinates are CSS pixels because
-// the stage uses autoDensity, so one CSS pixel is one screen unit). Geometry here is in the scene root's units (design
-// pixels for a scene that lays out in a design size); `screenScale` converts them to CSS pixels.
+// Pure tap/drag, press-tracking and hit-area rules; no Pixi import so it runs in Node. Wired in UIUtilService.ts.
+// Thresholds are CSS px; geometry is in scene root units, and `screenScale` is CSS px per root unit.
 
 export type PointerKind = 'mouse' | 'touch' | 'pen';
 export const pointerKind = (type: string | undefined): PointerKind =>
   type === 'touch' || type === 'pen' ? type : 'mouse';
 
-/** A press that moves further than this many CSS pixels is a drag, not a tap. */
+/** Moving further than this turns a tap into a drag. */
 export const TAP_MOVE_CSS = 10;
-/** The smallest comfortable touch target, in CSS pixels. */
+/** Smallest comfortable touch target. */
 export const MIN_TARGET_CSS = 44;
 
 export type Rect = { x: number; y: number; width: number; height: number };
-/** How far a hit area grows beyond its object on each side. */
 export type Expansion = { left: number; top: number; right: number; bottom: number };
 
 export type CancelReason = 'outside' | 'pointercancel' | 'disabled' | 'blocked' | 'removed' | 'claimed';
 
 /**
- * What a scene reports to React about its interactive objects. `x` and `y` of a tap are in the scene root's units (design
- * pixels). Every press ends in exactly one of: `release` then optionally `tap`, or `cancel` with a reason (an outside release
- * emits `release` and then `cancel`). Stage teardown ends presses silently.
+ * Every press ends in `release` (then maybe `tap`) or `cancel`; an outside release emits both. Teardown is silent.
+ * Tap `x` and `y` are in scene root units.
  */
 export type SceneInteraction =
   | { type: 'tap'; target: string; pointer: PointerKind; x: number; y: number }
@@ -34,15 +27,14 @@ export type SceneInteraction =
 type Press = { pointerId: number; target: string; startX: number; startY: number; moved: boolean };
 
 /**
- * Presses in progress, by pointer id. One press per target (the first pointer wins; a second pointer on a pressed target is
- * ignored); presses on different targets, with different pointers, are independent. Every method returns what happened so
- * the caller emits exactly one event per outcome.
+ * One press per target: the first pointer wins. Methods return what happened so the caller
+ * emits exactly one event per outcome.
  */
 export class PressTracker {
   private byPointer = new Map<number, Press>();
   private byTarget = new Map<string, number>();
 
-  /** Starts a press. False when the target is already pressed (or this pointer is already pressing something). */
+  /** False when the target or the pointer is already busy. */
   down(pointerId: number, target: string, x: number, y: number): boolean {
     if (this.byTarget.has(target) || this.byPointer.has(pointerId)) return false;
     this.byPointer.set(pointerId, { pointerId, target, startX: x, startY: y, moved: false });
@@ -50,13 +42,13 @@ export class PressTracker {
     return true;
   }
 
-  /** Records a pointer move (CSS pixels); once it passes the threshold the press can no longer be a tap. */
+  /** Once past the threshold the press can no longer be a tap. */
   move(pointerId: number, x: number, y: number, threshold = TAP_MOVE_CSS): void {
     const p = this.byPointer.get(pointerId);
     if (p && !p.moved && Math.hypot(x - p.startX, y - p.startY) > threshold) p.moved = true;
   }
 
-  /** Ends a press by release. `inside` is whether the pointer was released over the target. Null when there was no press. */
+  /** Null when there was no press. */
   up(pointerId: number, x: number, y: number, inside: boolean, threshold = TAP_MOVE_CSS) {
     const p = this.byPointer.get(pointerId);
     if (!p) return null;
@@ -65,7 +57,6 @@ export class PressTracker {
     return { target: p.target, tap: inside && !p.moved, outside: !inside };
   }
 
-  /** Aborts the press of one pointer. Returns its target, or null when there was none. */
   cancelPointer(pointerId: number): string | null {
     const p = this.byPointer.get(pointerId);
     if (!p) return null;
@@ -73,7 +64,6 @@ export class PressTracker {
     return p.target;
   }
 
-  /** Aborts the press on a target (disabled, removed, rebound). Returns true when there was one. */
   cancelTarget(target: string): boolean {
     const id = this.byTarget.get(target);
     if (id === undefined) return false;
@@ -81,7 +71,6 @@ export class PressTracker {
     return true;
   }
 
-  /** Aborts every press (the stage was blocked). Returns the targets that were pressed. */
   cancelAll(): string[] {
     const targets = [...this.byTarget.keys()];
     this.byPointer.clear();
@@ -89,7 +78,6 @@ export class PressTracker {
     return targets;
   }
 
-  /** The target this pointer is pressing, if any. */
   targetOf(pointerId: number): string | undefined {
     return this.byPointer.get(pointerId)?.target;
   }
@@ -108,10 +96,7 @@ export class PressTracker {
   }
 }
 
-/**
- * How far to grow an object's hit area, per side, in root units: `padding` on every side, then more so the area is at least
- * `minTarget` CSS pixels on each axis. `screenScale` is CSS pixels per root unit.
- */
+/** Per-side growth in root units: `padding`, then more until each axis is at least `minTarget` CSS px. */
 export function wantedExpansion(
   size: { width: number; height: number },
   screenScale: number,
@@ -131,9 +116,8 @@ export function wantedExpansion(
 }
 
 /**
- * Limits each hit area's growth so it never reaches past the midpoint of the gap to another object's own rectangle: two close
- * objects split the space between them, so which one a tap belongs to does not depend on drawing order. Objects whose own
- * rectangles overlap are not limited by each other (the topmost one wins, as in Pixi). Returns the limited expansion by id.
+ * Close objects split the gap between them, so tap ownership does not depend on drawing order.
+ * Overlapping objects are not limited by each other: the topmost wins, as in Pixi.
  */
 export function limitExpansion(items: Array<{ id: string; rect: Rect; want: Expansion }>): Map<string, Expansion> {
   const out = new Map<string, Expansion>();

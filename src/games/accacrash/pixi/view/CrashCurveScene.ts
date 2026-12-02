@@ -15,7 +15,7 @@ export type CrashCurveProps = {
   crashed: boolean;
   /** True while betting: the React overlay shows the countdown, so the scene hides its labels. */
   waiting: boolean;
-  /** Total boost added by your scorer cards this run (shown top right). */
+  /** Total boost from your scorer cards this run. */
   boost: number;
 };
 export type CrashCurveEvent = never;
@@ -36,7 +36,6 @@ export class CrashCurveScene implements PixiScene<CrashCurveProps, CrashCurveEve
   private props!: CrashCurveProps;
   private width = 0;
   private height = 0;
-  /** The head dot's breathing tween, running while the run is live. */
   private pulseTween: TweenHandle | null = null;
   // last values written to the labels: Pixi re-renders a text when its style is set, even to the same value
   private shownFill = -1;
@@ -60,10 +59,7 @@ export class CrashCurveScene implements PixiScene<CrashCurveProps, CrashCurveEve
     this.draw();
   }
 
-  /**
-   * The head dot breathes while the run is live (gameplay motion, so it lives in the scene). A sine-out yoyo of
-   * period * PI / 2 ms is exactly the old 1 + amount * |sin(t / period)|; the stage stops it on unmount.
-   */
+  /** A sine-out yoyo of period * PI / 2 ms equals 1 + amount * |sin(t / period)|; the stage stops it on unmount. */
   private setPulse(live: boolean) {
     if (live && !this.pulseTween) {
       const s = 1 + pulse.amount;

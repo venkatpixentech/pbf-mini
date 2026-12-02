@@ -1,18 +1,5 @@
-// The five config files every game keeps in src/games/<id>/config/ (docs/03-GAME-DEVELOPMENT-GUIDE.md):
-//
-//   GameConfig.ts       gameConfig        id, title, version, renderer, translations and game settings
-//   AssetConfig.ts      assetConfig       every file the game loads (fonts, images, atlases), game-owned or shared;
-//                                         the game takes its assets from here by alias. `fonts` names the display and
-//                                         body families; `preload` marks what the first screen needs
-//   SoundLoadConfig.ts  soundLoadConfig   sound files and playback mappings (core/audio/SoundConfig.ts); a silent
-//                                         game declares an empty list
-//   StatesConfig.ts     statesConfig      the client phases the screen shows and the moves between them
-//   UIConfig.ts         uiConfig          what the React screen reads: play-area size, the sections it shows,
-//                                         display timings and storage keys
-//
-// These are the source of truth for the settings a game uses. They never decide outcomes or balances: the game's
-// (mock) API does. Plain TypeScript with relative imports and no browser objects, so the files and their
-// validators run in Node (npm run check, and the build's asset check).
+// Types, validators and helpers for the five config files in src/games/<id>/config/ (see docs/03).
+// Config never decides outcomes or balances; no browser objects so the validators run in Node.
 import { type SoundGameConfig, validateSoundConfig } from '../audio/SoundConfig.ts';
 import type { GameFonts, GameTranslations, PreloadAsset } from '../game/defineGame.ts';
 import { LANGUAGE_CODE } from '../translations/dictionary.ts';
@@ -24,59 +11,48 @@ export type { SoundGameConfig as SoundLoadConfig };
 export type Renderer = 'dom' | 'pixi';
 
 export type GameConfig = {
-  /** The game's folder name under src/games. */
+  /** Folder name under src/games. */
   id: string;
   title: string;
-  /** The game's own version (semver), independent of the framework's package.json version. */
+  /** The game's own semver, independent of the framework version. */
   version: string;
   renderer: Renderer;
-  /** Languages the game supports (English always) and whether it has its own text (public/assets/<id>/locale/). */
   translations: GameTranslations;
-  /** Game settings the screens share (e.g. how many rounds a game has). Never outcomes, prices or balances. */
+  /** Never outcomes, prices or balances. */
   settings: Readonly<Record<string, unknown>>;
 };
 
-/**
- * A local file the game loads (font, image, atlas, ...), relative to the assets root: `<id>/...` (its own) or
- * `common/...` (shared). The game's code takes every asset from AssetConfig by its alias.
- */
+/** A file under the assets root: `<id>/...` (the game's own) or `common/...` (shared). */
 export type AssetDecl = PreloadAsset & {
-  /** A font face: its family and weight (the file is a .woff2). */
+  /** The file must be a .woff2. */
   font?: readonly [family: string, weight: number];
-  /**
-   * The first screen needs it, so it is loaded during boot: a font is preloaded and briefly waited for; an image or
-   * atlas (Pixi games) is loaded before the first scene draws.
-   */
+  /** Loaded during boot because the first screen needs it. */
   preload?: boolean;
 };
 
 export type AssetConfig = {
-  /** Which font family is used for titles and numbers (display) and for everything else (body). */
+  /** Display: titles and numbers; body: everything else. */
   fonts: { display: string; body: string };
-  /** Every file the game loads. */
   assets: readonly AssetDecl[];
 };
 
-/** A client state and the states the screen may move to from it. */
 export type StateDef<S extends string> = { next: readonly S[] };
 export type StatesConfig<S extends string = string> = { initial: S; states: Readonly<Record<S, StateDef<S>>> };
 
 export type UIConfig = {
   layout: {
-    /** Smallest height, in px, the playable unit (header, stage, controls) is given (--pbf-play-min). */
+    /** Minimum px height of header, stage and controls (--pbf-play-min). */
     playMin: number;
   };
-  /** Optional sections of the screen and whether this game shows them. */
   sections: Readonly<Record<string, boolean>>;
-  /** Display timings in milliseconds (animation lengths, polling, minimum on-screen times). */
+  /** Milliseconds. */
   timing?: Readonly<Record<string, number>>;
-  /** Browser storage keys the screen uses (bump the suffix to show a one-time screen again). */
+  /** Bump a key's suffix to show a one-time screen again. */
   storage?: Readonly<Record<string, string>>;
-  /** Other display settings the screen reads. */
   display?: Readonly<Record<string, number | string | boolean | readonly (number | string)[]>>;
 };
 
-/** Keeps the literal state names of a states config (so the screen gets a union type). */
+/** Keeps the literal state names so the screen gets a union type. */
 export const defineStates = <S extends string>(c: StatesConfig<S>): StatesConfig<S> => c;
 
 // ---- validators: each throws for a config that can never work ----
@@ -101,7 +77,7 @@ export function validateGameConfig(c: GameConfig, folder?: string): void {
     throw new Error(`${at}: translations.gameText must be true or false`);
 }
 
-/** `gameId` limits game-owned paths to the game's own folder (another game's files are never loaded). */
+/** `gameId` limits game-owned paths to the game's own folder. */
 export function validateAssetConfig(c: AssetConfig, renderer: Renderer, gameId?: string): void {
   const aliases = new Set<string>();
   const faces = new Set<string>();
@@ -171,11 +147,10 @@ export function validateUIConfig(c: UIConfig): void {
 
 // ---- helpers the games use ----
 
-/** The images and atlases the boot preloads for the first scene (Pixi games): the non-font assets marked preload. */
+/** Images and atlases the boot preloads for the first Pixi scene. */
 export const preloadAssets = (c: AssetConfig): PreloadAsset[] =>
   c.assets.filter((a) => a.preload && !a.font).map(({ alias, src }) => ({ alias, src }));
 
-/** The game's fonts for the boot: the display/body families and every font asset (preload ones are the first screen's). */
 export const gameFonts = (c: AssetConfig): GameFonts => ({
   display: c.fonts.display,
   body: c.fonts.body,
@@ -184,14 +159,13 @@ export const gameFonts = (c: AssetConfig): GameFonts => ({
   ),
 });
 
-/** The path of a declared asset; throws for an undeclared alias, so a screen only loads what the config declares. */
+/** Throws for an undeclared alias, so a screen only loads what the config declares. */
 export function assetSrc(c: AssetConfig, alias: string): string {
   const found = c.assets.find((a) => a.alias === alias);
   if (!found) throw new Error(`AssetConfig: "${alias}" is not declared`);
   return found.src;
 }
 
-/** Whether the screen may move from one state to another. */
 export const canMove = <S extends string>(c: StatesConfig<S>, from: S, to: S): boolean =>
   c.states[from].next.includes(to);
 
@@ -206,7 +180,7 @@ export function roundPhases<S extends string>(c: StatesConfig<S>): Record<S, Pha
   return out;
 }
 
-/** Validates all five configs of one game together (npm run check, and the build). */
+/** Used by npm run check and the build. */
 export function validateGameConfigs(
   folder: string,
   c: {

@@ -1,6 +1,5 @@
-// The audio panel of the harness: the game's React side of sound. It uses the shared hooks, shows the user's settings with plain
-// React controls (mute, volume, sound effects, ambient), and turns "events" into sounds through SoundManager.handle, the way a
-// game screen does with its scene events. `window.__audio` lets the browser test measure what is playing.
+// The harness's React sound panel, driving SoundManager.handle like a game screen does.
+// `window.__audio` lets the browser test measure what is playing.
 import { useEffect, useState } from 'react';
 
 import type { SoundGameConfig } from 'core/audio/SoundConfig';

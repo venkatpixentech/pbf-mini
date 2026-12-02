@@ -1,6 +1,4 @@
-// Assets, display wrappers and layout in a real browser, through the display harness (npm run build:harness, then
-// npm run test:e2e): bundle loading and release, shared assets across stages, failed loads and retry, sequences, scene sizing
-// across viewports, text fitting and the animated sprite. Docs: docs/PBF-PIXI-CAPABILITY-MATRIX.md.
+// Assets, display wrappers and layout via the display harness: loading, release, retry, sizing and text fitting.
 import { type Page, test } from '@playwright/test';
 
 import { expect, watch } from './helpers';

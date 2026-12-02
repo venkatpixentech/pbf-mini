@@ -1,6 +1,4 @@
-// Config for the Acca Crash curve canvas. Edit this file to change how much of the screen the canvas takes,
-// the colours, line widths, grid levels and the text labels. CrashCurveScene only draws the live curve
-// and places these elements.
+// Acca Crash curve canvas: size, colours, grid and labels. CrashCurveScene only draws the live curve.
 import type { ElementConfig } from 'pixi/viewConfig';
 
 import type { AccaKey } from '../../translations';
@@ -9,7 +7,6 @@ export const crashCurveConfig = {
   /** Canvas portion: a share of the screen height, kept between min and max (px). */
   canvas: { heightPct: 30, minHeight: 200, maxHeight: 280 },
   assets: [] as Array<{ alias: string; src: string }>,
-  /** Curve drawing: padding around the plot, grid lines, curve and head dot. */
   plot: {
     pad: 24,
     /** x axis shows at least this many ms, y axis at least this multiplier. */
@@ -26,22 +23,18 @@ export const crashCurveConfig = {
     headGlowRadius: 11,
     headGlowAlpha: 0.25,
   },
-  /** Colours by state. */
   colors: { live: 'green' as const, crashed: 'red' as const, subLive: 'muted' as const, subCrashed: 'red' as const },
   /** The head dot breathes while the run is live. */
   pulse: { periodMs: 220, amount: 0.35 },
-  /** Translation keys of the text shown while running or crashed (the English text is in public/assets/accacrash/locale/en.json). */
+  /** Translation keys (English text in public/assets/accacrash/locale/en.json). */
   texts: {
     live: 'curveLive',
     crashed: 'curveCrashed',
     boost: 'curveBoost',
   } satisfies Record<string, AccaKey>,
-  /**
-   * The labels below are laid out for a canvas at least `labelRoom` px tall. A shorter canvas scales them down, and
-   * a narrower one scales them to its width, so the multiplier never covers the curve on small screens.
-   */
+  /** Canvas height (px) the labels are laid out for; smaller canvases scale them so they never cover the curve. */
   labelRoom: 120,
-  /** Labels, built from config. Ids `label`, `sub` and `boost` are updated by the scene. */
+  /** Ids `label`, `sub` and `boost` are updated by the scene. */
   elements: [
     {
       type: 'text',

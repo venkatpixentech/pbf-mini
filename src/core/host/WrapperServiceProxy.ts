@@ -1,17 +1,5 @@
-// WrapperServiceProxy: adapted from the legacy framework's corelib/models/WrapperServiceProxy.ts. The same
-// bridge between a game and the page that hosts it: `connect` is the legacy readURLParams (it installs the `message` listener and
-// starts the handshake), `postDataToWrapper` posts to the host, and the send* methods and the host's messages keep the legacy names
-// for the generic parts (CANVAS_READY, UPDATE_BALANCE, TOGGLE_SOUND, SHOW_POPUP, SHOW_SNACKBAR, progress, client ready, app height,
-// reload, banking, close, logout; IS_AUDIO_ON, STOP_CANVAS, RESUME_CANVAS, WINDOW_RELOADED). What changed, and why:
-//  - Not carried: everything specific to Ultimate Soccer (its screens, FTUE, betting and team messages), the Games Global, GameFlex and
-//    Aristocrat message formats (HostAdapter.ts is their boundary; none is implemented), the global window.gameExtension and
-//    window.unmountScreen entry points, and the hard-coded fallback operator token (never carried: the legacy copy has it redacted).
-//  - Rules the legacy code did not have (docs/09-BACKEND-INTEGRATION.md findings S2 and S3): the allowed origins are explicit
-//    (an empty list makes the bridge inert); a message is accepted only from an allowed origin AND the host window; the first valid
-//    HOST_INIT binds that origin and window and only they are heard afterwards; data is validated and a credential-like key is refused
-//    both ways; and nothing is ever posted to `*`.
-//  - Lazy: a screen loads this module with import() when it is embedded. A game that is not in a host page (window.parent is itself)
-//    gets an inert bridge. `dispose()` removes the listener and ends all sending.
+// Adapted from the legacy corelib/models/WrapperServiceProxy.ts: the window wiring of the host bridge (rules in HostMessages.ts).
+// Security: explicit allowed origins and a bound host window, never posting to `*` (see docs/09, findings S2 and S3).
 import { warnOnce } from 'core/utils/LoggerService';
 
 import { type HostAdapter, pbfAdapter } from './HostAdapter';
@@ -31,20 +19,20 @@ type DataOf<K extends HostToGame['messageName']> =
 export type HostHandlers = { [K in HostToGame['messageName']]?: (data: DataOf<K>) => void };
 
 export type WrapperOptions = {
-  /** Origins a host may use, written as `https://host[:port]`. Empty means the bridge is inert. */
+  /** `https://host[:port]`; empty makes the bridge inert. */
   allowedOrigins: string[];
   gameId: string;
-  /** The host's origin when the game knows it; otherwise it is read from the browser, else every allowed origin is greeted. */
+  /** If unknown, read from the browser, else every allowed origin is greeted. */
   hostOrigin?: string;
   adapter?: HostAdapter;
-  /** For tests: the host window (default: window.parent when the game is framed). */
+  /** For tests; defaults to window.parent when framed. */
   parent?: Window | null;
   self?: Window;
-  /** Read the host origin from the browser (ancestor origins, referrer) when `hostOrigin` is not given. Default true. */
+  /** Read the host origin from ancestor origins or the referrer. Default true. */
   discoverHost?: boolean;
-  /** Told about every message the bridge posts, with the origin it was addressed to (diagnostics and tests). */
+  /** Diagnostics and tests. */
   onPosted?: (message: unknown, targetOrigin: string) => void;
-  /** Told about every message that was not accepted, with the reason (diagnostics; the message is never delivered). */
+  /** Diagnostics; a rejected message is never delivered. */
   onRejected?: (reason: RejectReason, info: { origin: string }) => void;
 };
 
@@ -68,7 +56,6 @@ export class WrapperServiceProxy {
       options.parent === undefined ? (this.self.parent !== this.self ? this.self.parent : null) : options.parent;
   }
 
-  /** True when a host page exists and at least one origin is allowed. */
   get enabled(): boolean {
     return !this.disposed && this.parent !== null && this.allowed.length > 0;
   }
@@ -82,7 +69,7 @@ export class WrapperServiceProxy {
     return this.binding?.origin;
   }
 
-  /** The origins the first message was addressed to (never `*`). */
+  /** Never `*`. */
   get helloOrigins(): string[] {
     return [...this.targets];
   }
@@ -98,10 +85,7 @@ export class WrapperServiceProxy {
     for (const s of [...this.subscribers]) s();
   }
 
-  /**
-   * Starts listening and greets the host (the legacy readURLParams and sendCanvasReady). Returns the function that ends it.
-   * Not framed or no allowed origin: nothing is installed or sent.
-   */
+  /** The legacy readURLParams plus sendCanvasReady; does nothing when not framed or no origin is allowed. */
   connect(handlers: HostHandlers = {}): () => void {
     this.handlers = handlers;
     if (this.disposed) return () => undefined;
@@ -147,10 +131,7 @@ export class WrapperServiceProxy {
     handler?.('data' in m ? m.data : undefined);
   }
 
-  /**
-   * Posts a message to the host. Before the handshake only CANVAS_READY goes out (to the greeted origins); afterwards every message
-   * goes to the bound host origin and window. Returns whether it was posted.
-   */
+  /** Before the handshake only CANVAS_READY goes out; afterwards everything goes to the bound origin only. */
   public postDataToWrapper(msg: GameToHost): boolean {
     if (!this.enabled || !this.parent) return false;
     const envelope = buildOutbound(msg);
@@ -206,7 +187,7 @@ export class WrapperServiceProxy {
     return this.postDataToWrapper({ messageName: 'LOGOUT' });
   }
 
-  /** Removes the listener and ends all sending and handling. Safe to call more than once. */
+  /** Safe to call more than once. */
   dispose(): void {
     if (this.disposed) return;
     if (this.listener) this.self.removeEventListener('message', this.listener);

@@ -1,18 +1,10 @@
-// The host bridge contract: which messages a game and its host page exchange, and the rules a message must pass. Plain TypeScript
-// with no browser objects, so `Host.check.ts` runs it in Node. The window wiring is in WrapperServiceProxy.ts.
-//
-// The legacy wrapper (corelib/models/WrapperServiceProxy.ts) posted about 55 kinds of message with target `*`, accepted any
-// inbound message, and carried screen, betting and FTUE messages of one game. This keeps its envelope names (`messageName`, `data`)
-// and the generic messages (canvas ready, balance, sound toggle, popup, snackbar, loading progress, client ready, app height,
-// reload, banking, close, logout; and from the host: audio on or off, stop and resume, window reloaded), adds a protocol number,
-// and tightens the rules: explicit allowed origins, a bound parent window, validated data, and never a token or secret.
-// Messages are one-way in both directions: there are no request ids and no pending requests.
+// Host bridge contract: the messages a game and its host exchange and the rules each must pass (no browser objects).
+// Adapted from the legacy WrapperServiceProxy.ts, but with allowed origins, a bound parent window and no secrets.
 
 export const HOST_PROTOCOL = 1;
 
 export type Envelope = { protocol: number; messageName: string; data?: unknown };
 
-/** Game to host. */
 export type GameToHost =
   | { messageName: 'CANVAS_READY'; data: { gameId: string } }
   | { messageName: 'CLIENT_READY' }
@@ -45,7 +37,7 @@ export type RejectReason =
 const MAX_TEXT = 512;
 const SECRET_KEY = /token|secret|password|passwd|authorization|apikey|api_key|credential/i;
 
-/** True when an object, at any depth, has a key that looks like a credential. Such data is never sent or accepted. */
+/** Data with a credential-like key at any depth is never sent or accepted. */
 export function hasSecretKey(value: unknown, depth = 0): boolean {
   if (depth > 6 || value === null || typeof value !== 'object') return false;
   return Object.entries(value as Record<string, unknown>).some(
@@ -53,10 +45,7 @@ export function hasSecretKey(value: unknown, depth = 0): boolean {
   );
 }
 
-/**
- * An origin written exactly as a browser reports it (scheme, host, optional port, nothing else), http or https only. Returns it
- * normalised, or null: `*`, paths, other schemes and look-alikes are not origins.
- */
+/** Null unless the value is exactly an http(s) origin as a browser reports it: no `*`, paths or look-alikes. */
 export function normalizeOrigin(value: string): string | null {
   if (typeof value !== 'string' || value === '*') return null;
   try {
@@ -71,7 +60,7 @@ export function normalizeOrigin(value: string): string | null {
 
 export type HostBridgeConfig = { allowedOrigins: string[]; gameId: string };
 
-/** The allowed origins, normalised; throws for a wildcard or anything that is not an origin. An empty list is allowed: the bridge is inert. */
+/** Throws for a wildcard or non-origin; an empty list is allowed and leaves the bridge inert. */
 export function validateHostConfig(c: HostBridgeConfig, where = 'host'): string[] {
   if (!/^[a-z][a-z0-9]*$/.test(c.gameId ?? ''))
     throw new Error(`${where}: gameId must be lowercase letters and digits`);
@@ -83,11 +72,7 @@ export function validateHostConfig(c: HostBridgeConfig, where = 'host'): string[
   });
 }
 
-/**
- * Where the first message goes, never `*`: the configured host origin, else the parent origin the browser reports
- * (ancestor origins, then the referrer) when it is allowed, else, when several origins are allowed and none is known, one message per
- * allowed origin, each addressed to that origin only.
- */
+/** Security: never `*`. The known parent origin if allowed, else one message per allowed origin. */
 export function helloTargets(input: {
   allowed: string[];
   hostOrigin?: string;
@@ -107,7 +92,6 @@ const bool = (v: unknown) => typeof v === 'boolean';
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Validates the data of an inbound message by its name. */
 function inboundData(name: string, data: unknown): HostToGame | null {
   switch (name) {
     case 'HOST_INIT': {
@@ -138,7 +122,6 @@ function inboundData(name: string, data: unknown): HostToGame | null {
 
 export type Parsed = { ok: true; message: HostToGame } | { ok: false; reason: RejectReason };
 
-/** Validates a raw inbound value: an envelope of this protocol, a known name, valid data, and no credential-like key. */
 export function parseInbound(raw: unknown): Parsed {
   if (!obj(raw)) return { ok: false, reason: 'malformed' };
   if (raw.protocol !== HOST_PROTOCOL) return { ok: false, reason: 'protocol' };
@@ -150,7 +133,7 @@ export function parseInbound(raw: unknown): Parsed {
   return message ? { ok: true, message } : { ok: false, reason: 'invalid-data' };
 }
 
-/** The envelope for an outbound message. Throws for a credential-like key or an invalid payload (a bug in the game, not in the host). */
+/** Throws for a secret or invalid payload: that is a bug in the game, not the host. */
 export function buildOutbound(msg: GameToHost): Envelope {
   const data = 'data' in msg ? msg.data : undefined;
   if (hasSecretKey(data)) throw new Error(`host: ${msg.messageName} must not carry a token or secret`);
@@ -171,11 +154,10 @@ export function buildOutbound(msg: GameToHost): Envelope {
     : { protocol: HOST_PROTOCOL, messageName: msg.messageName, data };
 }
 
-/** What the bridge knows when a message arrives. */
 export type BridgeState = {
   enabled: boolean;
   allowed: string[];
-  /** The only window a message may come from (the host window). */
+  /** The only window a message may come from. */
   parent: unknown;
   /** Set by a valid HOST_INIT: later messages must match it. */
   binding: { origin: string; source: unknown } | null;
@@ -185,11 +167,7 @@ export type Decision =
   | { accept: true; message: HostToGame; bind?: { origin: string; source: unknown } }
   | { accept: false; reason: RejectReason };
 
-/**
- * Whether to accept an inbound message event: the bridge is on, the origin is allowed, the source is the host window, the
- * envelope is valid; before HOST_INIT only HOST_INIT passes (and it binds the origin and window); after it, only that origin and
- * that window do.
- */
+/** Before HOST_INIT only HOST_INIT passes and binds origin and window; after it, only that origin and window pass. */
 export function decide(event: { origin: string; source: unknown; data: unknown }, state: BridgeState): Decision {
   if (!state.enabled) return { accept: false, reason: 'disabled' };
   if (!state.allowed.includes(event.origin)) return { accept: false, reason: 'origin' };

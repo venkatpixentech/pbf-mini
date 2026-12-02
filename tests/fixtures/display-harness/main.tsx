@@ -1,7 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- a page entry, not a hot-reloaded module */
-// The display harness page: React owns the page and the buttons; each stage is a PixiStage with a display scene. The test
-// (tests/e2e/display.spec.ts) clicks the buttons and reads `window.__display`. `?full=1` makes stage A fill the viewport (sizing
-// tests). Not part of any game and never shipped.
+// Display harness page: React buttons plus PixiStages; the e2e tests click the buttons and read `window.__display`.
+// Never shipped.
 import { Assets, Cache, CanvasTextMetrics, Texture } from 'pixi.js';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -46,7 +45,7 @@ const probe = {
   errors: [] as string[],
   /** Every interaction event the scene reported, in order. */
   log: [] as SceneInteraction[],
-  /** How many times React's action for a target ran: from a canvas tap or from the keyboard-accessible twin button. */
+  /** How many times React's action for a target ran, from a canvas tap or the twin button. */
   selected: {} as Record<string, number>,
   stats: () => assetRegistry.stats(),
   /** Reference counts of remote images (PixDynamicSprite), by URL. */

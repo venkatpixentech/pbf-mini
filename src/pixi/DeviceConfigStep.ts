@@ -1,5 +1,4 @@
-// What DeviceConfigProxy knows about the device, worked out from a few inputs. Plain TypeScript with no Pixi or window access,
-// so `DeviceConfig.check.ts` can run it in Node. The reading of the real device is in DeviceConfigProxy.ts.
+// Pure device facts for DeviceConfigProxy.ts; no Pixi or window access, so it runs in Node.
 import type { AssetResolution } from './AssetLoaderStep.ts';
 
 /** The part of Pixi's `isMobile` this needs. */
@@ -14,27 +13,24 @@ export type DeviceConfig = {
   isMobile: boolean;
   isDesktop: boolean;
   isDevice: boolean;
-  /** 1 landscape, 2 portrait (the legacy numbers). */
+  /** 1 landscape, 2 portrait. */
   orientation: 1 | 2;
   isLandscape: boolean;
   isPortrait: boolean;
   /** The long side over the short side. */
   scaleFactor: number;
-  /** Canvas resolution: the device pixel ratio, at most 2 (as PixiStage). */
+  /** Device pixel ratio capped at 2, as in PixiStage. */
   pixelRatio: number;
   fontFactor: number;
   pixelRatioString: string;
   appResolution: number;
-  /** Which asset variant to load: full size for desktop and tablet, half size for phones. */
+  /** Half size for phones. */
   assetResolution: AssetResolution;
   gameWidth: number;
   gameHeight: number;
 };
 
-/**
- * The legacy readDevice, as a pure function. One difference: the legacy code forced a pixel ratio of 2 on every device, the
- * canvas here uses the real ratio capped at 2, which is what PixiStage does.
- */
+/** The legacy readDevice, but with the real pixel ratio capped at 2 instead of a forced 2. */
 export function deviceConfig(
   width: number,
   height: number,

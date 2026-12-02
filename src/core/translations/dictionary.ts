@@ -1,23 +1,16 @@
-// Rules every translation dictionary (public/assets/<folder>/locale/<lang>.json) follows. Used by the build
-// (scripts/check-configs.ts: a broken dictionary stops it), by the browser fetcher (a broken file falls back to
-// English instead of showing raw keys) and by npm run check. Plain TypeScript, so it runs in Node.
+// Rules every locale dictionary follows, shared by the build, the browser fetcher and npm run check.
+// A broken file stops the build, and in the browser falls back to English instead of showing raw keys.
 
-/** A language code as games declare it: 2 or 3 lowercase letters (ISO 639), e.g. 'en', 'pt', 'cnr'. */
+/** ISO 639: 2 or 3 lowercase letters. */
 export const LANGUAGE_CODE = /^[a-z]{2,3}$/;
 
-/** Keys are flat camelCase names (letters and digits, starting lowercase): `reload`, `bootMaintenanceTitle`, `ftue1Cta`. */
 export const KEY = /^[a-z][A-Za-z0-9]*$/;
 
-/** The `{name}` placeholders of a text, sorted. */
+/** Sorted. */
 export const placeholdersOf = (text: string): string[] =>
   [...text.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort();
 
-/**
- * Returns the problems with a dictionary (an empty list when it is valid): an object of non-empty string values with
- * camelCase keys; given `shared` (a game dictionary), no key that the shared dictionary already has (shared and game
- * text share one set of names); and, given the English dictionary, exactly the English keys with the same
- * placeholders in each text.
- */
+/** Shared and game text share one key namespace; translations must match English keys and placeholders. */
 export function dictionaryProblems(
   dict: unknown,
   where: string,

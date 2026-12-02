@@ -1,6 +1,4 @@
 // Self-check for the round utilities: node --experimental-strip-types src/core/round/round.check.ts
-// Server clock (offset, best sample, drift, system clock changes), snapshot tracker (duplicates, stale and delayed
-// messages, reconnect jumps, finished rounds) and the duplicate-action guard with same-key retries.
 import { createActionGuard, retryWithSameKey } from './actionGuard.ts';
 import { createMockServerClock } from './mockClock.ts';
 import { createRoundTracker, INSTANT_ROUND_ORDER, LIVE_ROUND_ORDER, type RoundSnapshot } from './roundTracker.ts';
@@ -28,10 +26,9 @@ const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tol
   assert(near(clock.remainingMs(9_000), 2_000, 1), 'remaining time to a server deadline');
   assert(clock.remainingMs(6_000) < 0, 'a passed deadline is negative');
 
-  // a slower sample with a wrong-looking offset does not replace the best one
+  // a slower sample does not replace the best one
   clock.observe({ serverTime: 9_000, requestedAt: 3_000, receivedAt: 4_500 });
   assert(near(clock.offsetMs, 5_000, 1) && clock.rttMs === 200, 'the lowest round trip wins');
-  // a faster sample is better
   clock.observe({ serverTime: 5_500 + 5_020, requestedAt: 5_500, receivedAt: 5_540 });
   assert(clock.rttMs === 40 && near(clock.offsetMs, 5_000, 1), 'a faster sample is adopted');
 
@@ -48,13 +45,11 @@ const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tol
     'only recent samples are kept, and the newest of equal ones is used',
   );
 
-  // invalid samples are ignored
   const bad = createServerClock({ clientNow: () => 0 });
   bad.observe({ serverTime: NaN, requestedAt: 0, receivedAt: 10 });
   bad.observe({ serverTime: 10, requestedAt: 50, receivedAt: 10 });
   assert(bad.samples === 0, 'invalid samples are ignored');
 
-  // approximate sample (boot's init) is used only until a measured one arrives
   const approx = createServerClock({ clientNow: () => 10_000 });
   approx.observeApprox(15_000);
   assert(near(approx.offsetMs, 5_000, 600), 'approximate sample gives a rough offset');
@@ -63,7 +58,6 @@ const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tol
   approx.observeApprox(99_999);
   assert(near(approx.offsetMs, 5_000, 1), 'a later approximate sample is ignored');
 
-  // the mock server clock really is offset, and timed() feeds the clock from a response
   const mock = createMockServerClock({ skewMs: 7_300, base: () => 50_000 });
   const viaTimed = createServerClock({ clientNow: () => 50_000 });
   const response = await timed(
@@ -104,13 +98,11 @@ const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tol
   );
   assert(tracker.apply(snap('r2', 'unknownPhase' as never, 2)).kind === 'invalid', 'unknown phase');
 
-  // error and recovery
   const t2 = createRoundTracker({ order: LIVE_ROUND_ORDER.concat('error') });
   t2.apply(snap('a', 'running', 1));
   assert(t2.apply(snap('a', 'error', 2)).kind === 'applied', 'error is reachable from anywhere');
   assert(t2.apply(snap('a', 'bettingOpen', 3)).kind === 'applied', 'recovery from error to an earlier phase');
 
-  // instant games use a short order
   const t3 = createRoundTracker({ order: INSTANT_ROUND_ORDER });
   assert(t3.apply(snap('i1', 'bettingOpen', 1)).kind === 'newRound', 'instant round opens');
   assert(t3.apply(snap('i1', 'completed', 2)).kind === 'applied', 'instant round completes without a live phase');
@@ -141,7 +133,6 @@ const near = (a: number, b: number, tolerance: number) => Math.abs(a - b) <= tol
   await guard.run('boom', () => Promise.reject(new Error('no'))).catch((e) => (failed = e));
   assert(failed !== null && !guard.pending('boom'), 'a failed action releases the guard');
 
-  // retries reuse the request id
   const seen: string[] = [];
   let tries = 0;
   const result = await retryWithSameKey(

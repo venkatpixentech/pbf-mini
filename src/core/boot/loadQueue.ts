@@ -1,12 +1,10 @@
-// Renderer-independent loading helpers: timeout, retry, bounded concurrency, de-duplication, cancellation.
-// Used by the boot for fonts and session init, and by pixi/preload for Pixi assets.
+// Renderer-independent loading helpers used by the boot and pixi/preload.
 
 export type LoadErrorCode = 'TIMEOUT' | 'FAILED' | 'ABORTED';
 
 export class LoadError extends Error {
   code: LoadErrorCode;
   key: string;
-  /** The underlying error, if any. */
   detail: unknown;
   constructor(code: LoadErrorCode, key: string, cause?: unknown) {
     super(`${code}: ${key}`);
@@ -16,7 +14,7 @@ export class LoadError extends Error {
   }
 }
 
-/** Rejects with LoadError('TIMEOUT') if `promise` has not settled after `ms`. The underlying work is not stopped. */
+/** The underlying work is not stopped on timeout. */
 export function withTimeout<T>(promise: Promise<T>, ms: number, key: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new LoadError('TIMEOUT', key)), ms);
@@ -34,21 +32,16 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, key: string): Pr
 }
 
 export type QueueOptions = {
-  /** Parallel requests. Browsers allow about 6 per host on HTTP/1.1, so more only queues in the browser. */
+  /** Browsers allow about 6 per host on HTTP/1.1, so more only queues in the browser. */
   concurrency?: number;
   timeoutMs?: number;
-  /** Extra attempts after a failure or timeout (transient network errors). */
+  /** Extra attempts after a failure or timeout. */
   retries?: number;
   signal?: AbortSignal;
-  /** Called after each item finishes, with the number done and the total. */
   onProgress?: (done: number, total: number) => void;
 };
 
-/**
- * Runs `load(key)` for every distinct key with bounded concurrency, a per-attempt timeout and retries.
- * Resolves when all succeed; rejects with LoadError on the first item that fails all its attempts
- * (remaining items are not started), or with LoadError('ABORTED') when `signal` aborts.
- */
+/** Rejects on the first key that fails all attempts; remaining keys are not started. */
 export function runQueue<T>(
   keys: string[],
   load: (key: string) => Promise<T>,

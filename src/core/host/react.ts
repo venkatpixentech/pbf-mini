@@ -1,6 +1,4 @@
-// React access to the host bridge: one bridge per mounted screen, connected on mount and disposed on unmount (safe under React
-// StrictMode), with `connected` as live state. The screen supplies the allowed origins from its own config and handles host
-// messages (a balance, a sound toggle) with plain React state.
+// React access to the host bridge: one bridge per mounted screen, with `connected` as live state.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import {
@@ -34,7 +32,7 @@ export function useHostBridge(
         get: (_t, name: string) => (latest.current as Record<string, unknown>)[name],
       }),
     );
-    // the bridge is created with this effect so it is disposed with it (and recreated under StrictMode)
+    // created in the effect so it is disposed with it (and recreated under StrictMode)
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setBridge(created);
     return () => {

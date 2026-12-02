@@ -1,6 +1,5 @@
-// MOCK BACKEND for Higher or Lower. Stands in for the real server until its contract exists (Q1).
-// It owns every outcome, price and balance, exactly as the real server must; the UI only renders responses.
-// Maths are a simplified version of the prototype (RTP 0.96, streak cash-out bonus 5/10/15%).
+// MOCK: replace with the real Higher or Lower backend once its contract exists (Q1).
+// Owns every outcome, price and balance like the real server; maths simplified from the prototype.
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 import { createMockServerClock, type MockServerClock } from '../../../core/round/mockClock.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
@@ -20,11 +19,10 @@ import {
 export const RTP = 0.96;
 export const STAKES = [1, 2, 5, 10, 20];
 const START_BALANCE = 1000;
-// round timeline (server time): betting is open for BETTING_MS; the next round opens NEXT_ROUND_DELAY_MS after betting
-// closed, which leaves room for the reveal and result on screen. Mock choices: the real server owns its cadence.
+// Mock round cadence (server ms); the real server owns its own. The delay leaves room for reveal and result.
 export const BETTING_MS = 8000;
 export const NEXT_ROUND_DELAY_MS = 5000;
-// shortcut: market availability bounds are a mock choice; the real maths owner sets them.
+// Mock market availability bounds; the real maths owner sets them.
 const MIN_P = 0.08;
 const MAX_P = 0.92;
 const MARKETS: Array<{ id: MarketId; label: string }> = [
@@ -108,7 +106,7 @@ export function createMockServer({
     };
     pick = null;
   };
-  /** The round as it is now: a fresh server time on its timing. */
+  /** The round with a fresh server time on its timing. */
   const snapshot = (): RoundInfo => ({ ...round, timing: timing(round.timing.opensAt, round.timing.closesAt) });
   const isOpen = () => clock.now() >= round.timing.opensAt && clock.now() < round.timing.closesAt;
   /** A request id is applied once; a repeat gets the original response. */
