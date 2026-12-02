@@ -1,5 +1,5 @@
 // Laptop and desktop layout (styles.css "wide tier", each game's wide block): with mouse and keyboard input, every game
-// uses the window up to the desktop maximum, puts the header across the top, the stage on the left and the controls
+// fills the whole window (no side gaps, unless a host sets --pbf-desktop-max), puts the header across the top, the stage on the left and the controls
 // beside it, keeps its primary actions on screen through a round, keeps dialogs readable, and keeps the round and the
 // player's choices when the window moves between the wide and the compact layout. A narrow operator iframe in a
 // desktop browser keeps the compact layout (the layout follows the game frame, not the window).
@@ -12,9 +12,9 @@ const DESKTOP = [
   { width: 1366, height: 768 },
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
 ];
 const PHONE = { width: 390, height: 844 };
-const DESKTOP_MAX = 1600;
 
 async function desktop(browser: Browser, size: { width: number; height: number }) {
   const context = await browser.newContext({ viewport: size }); // desktop input: mouse and keyboard, no touch
@@ -59,10 +59,7 @@ async function onScreen(page: Page, selector: string) {
 
 async function expectWide(page: Page) {
   const s = await slots(page);
-  expect(s.frame.width, 'the frame uses the window up to the desktop maximum').toBeCloseTo(
-    Math.min(s.vw, DESKTOP_MAX),
-    0,
-  );
+  expect(s.frame.width, 'the frame fills the window: no side gaps').toBeCloseTo(s.vw, 0);
   expect(s.head.width, 'header across the frame').toBeGreaterThan(s.frame.width * 0.9);
   expect(s.controls.left, 'controls beside the stage').toBeGreaterThanOrEqual(s.stage.right);
   expect(s.stage.top, 'stage and controls start under the header').toBeGreaterThanOrEqual(s.head.bottom);
@@ -278,5 +275,20 @@ test('a narrow operator iframe in a desktop browser keeps the compact layout', a
     expect(s.frame, `${game.id}: the frame follows the iframe`).toBeLessThanOrEqual(360);
     expect(s.controls.top, `${game.id}: compact, controls under the stage`).toBeGreaterThanOrEqual(s.stage.bottom - 1);
   }
+  await context.close();
+});
+
+test('a host can still cap the desktop width with --pbf-desktop-max', async ({ browser }) => {
+  const size = DESKTOP[4]; // 2560 x 1440
+  const { context, page } = await desktop(browser, size);
+  await openGame(page, 'accacrash');
+  // as an operator page would set it, on the root element
+  await page.evaluate(() => document.documentElement.style.setProperty('--pbf-desktop-max', '1600px'));
+  await expect.poll(async () => (await slots(page)).frame.width).toBeCloseTo(1600, 0);
+  const s = await slots(page);
+  expect(s.frame.width, 'capped at the host maximum').toBeCloseTo(1600, 0);
+  expect(s.frame.left, 'and centred').toBeCloseTo((size.width - 1600) / 2, 0);
+  expect(s.controls.left, 'still the wide layout').toBeGreaterThanOrEqual(s.stage.right);
+  expect(s.overflowX).toBe(false);
   await context.close();
 });

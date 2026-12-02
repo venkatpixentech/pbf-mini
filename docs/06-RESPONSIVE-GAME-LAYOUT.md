@@ -13,7 +13,7 @@ layout, how each game uses it, the test results and what is left.
 |---|---|
 | 768 px wide or less, or landscape under 540 px tall (phones) | full width |
 | 769 to 899 px wide, or under 560 px tall (small windows) | centred phone-width column, `45vh` wide (`55vh` under 780 px tall), at most 480 px |
-| 900 x 560 and larger (laptops and desktops) | full width up to `--pbf-desktop-max` (default 1600 px) |
+| 900 x 560 and larger (laptops and desktops) | the full window or operator element, with no side gaps; a host that wants a narrower game sets `--pbf-desktop-max` (e.g. `1600px`) and the frame is centred at that width |
 
 The shell uses a solid background around a frame narrower than the window. Pixi
 stages are transparent so the PBF gradient shows through. The frame carries no product logo: it is shared by every
@@ -26,7 +26,11 @@ The layout inside the frame follows the frame's own size (container queries on `
 
 When the frame is at least 900 x 560, `GameLayout` switches to its wide tier (`styles.css` "wide tier"): the header
 runs across the top, the stage takes the left column at full height, and the side column (`--pbf-side`, default
-`clamp(320px, 30cqw, 420px)`) holds the controls above the info section. Controls never scroll; on shorter laptops
+`clamp(320px, 30cqw, 420px)`) holds the controls above the info section. On very wide frames the stage keeps a
+sensible shape instead of becoming a huge, mostly empty canvas: it is at most `--pbf-stage-ratio` (default 1.35)
+times as wide as it is tall, and the width it does not take widens the side column, up to 45% of the frame. The gaps
+and side padding grow only a little (`clamp`, up to 32 px and 48 px). Laptops are unaffected (there the bounded side
+column already leaves the stage narrower than that). A game can set its own `--pbf-stage-ratio` in its wide block. Checked at 1280 x 720 to 2560 x 1440 (`tests/e2e/desktop.spec.ts`). Controls never scroll; on shorter laptops
 the info section (history, feeds, details) scrolls on its own. Games tune the side column and their own sizes in a
 wide block of their CSS:
 

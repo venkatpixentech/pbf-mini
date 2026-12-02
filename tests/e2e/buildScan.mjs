@@ -20,8 +20,3 @@ export function textFiles(name) {
     .filter((f) => /\.(js|css|html|json|txt)$/.test(f))
     .map((f) => ({ file: f.slice(base.length + 1).replace(/\\/g, '/'), code: readFileSync(f, 'utf8') }));
 }
-
-/** Whether a file or folder exists in a build (a path relative to the build folder). */
-export function hasPath(name, relative) {
-  return existsSync(join(root(), name, relative));
-}

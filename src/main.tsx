@@ -1,5 +1,3 @@
-import './styles.css';
-
 import game from '@game';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
