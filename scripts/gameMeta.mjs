@@ -18,3 +18,14 @@ export function readGameMeta(id, root = 'src/games') {
     renderer: field('renderer', "'(pixi|dom)'"),
   };
 }
+
+/**
+ * The font files a game's first screen needs (its AssetConfig font assets marked preload), paths under the assets root.
+ * Imports the game's AssetConfig.ts (Node 22 runs TypeScript that only uses `import type` and relative .ts imports).
+ */
+export async function readFirstScreenFonts(id, root = 'src/games') {
+  const { pathToFileURL } = await import('node:url');
+  const { resolve } = await import('node:path');
+  const { assetConfig } = await import(pathToFileURL(resolve(root, id, 'config', 'AssetConfig.ts')).href);
+  return assetConfig.assets.filter((a) => a.font && a.preload).map((a) => a.src);
+}

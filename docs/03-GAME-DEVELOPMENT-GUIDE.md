@@ -70,7 +70,7 @@ Every game, React-only or React + Pixi, keeps its settings in five files under `
 | File | Export | Owns |
 |---|---|---|
 | `GameConfig.ts` | `gameConfig` | id (the folder name), title, version, renderer (`'dom'` or `'pixi'`), languages and whether the game has its own text (`translations`, doc 08), shared game settings |
-| `AssetConfig.ts` | `assetConfig` | every local file the game loads (`<id>/...` or `common/...`); Pixi games mark the files the first scene draws `firstScene: true`. Screens look paths up with `assetSrc(assetConfig, alias)` |
+| `AssetConfig.ts` | `assetConfig` | every file the game loads, fonts included (`<id>/...` or `common/...`); the game takes its assets from here by alias (`assetSrc(assetConfig, alias)`). A font is an asset with `font: [family, weight]`; `fonts: { display, body }` names the two families CSS and Pixi text use. `preload: true` marks what the first screen needs: fonts are preloaded and briefly waited for, images (Pixi games) load before the first scene draws |
 | `SoundLoadConfig.ts` | `soundLoadConfig` | sound files and playback mappings (`core/audio`), passed to `useSound` |
 | `StatesConfig.ts` | `statesConfig` | the client states and the moves between them (`defineStates`); round-engine games use `roundPhases(statesConfig)`, screen-driven games check moves with `canMove` |
 | `UIConfig.ts` | `uiConfig` | what the screen reads: `layout.playMin` (passed to `GameLayout` as `playMin`), `sections` it shows, `timing`, `storage` keys, `display` values |
@@ -82,7 +82,7 @@ React + Pixi games also keep canvas-only settings (design size, scene elements, 
 `index.ts` registers the game from the configs:
 
 ```ts
-import { firstSceneAssets } from 'core/config/gameConfig';
+import { gameFonts, preloadAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 import { mockInitError } from 'core/services/mockTransport';
 
@@ -95,7 +95,8 @@ export default defineGame({
   title: gameConfig.title,
   renderer: gameConfig.renderer, // a 'pixi' game also passes startup: pixiStartup
   translations: gameConfig.translations, // languages and the game's own text (docs/08-TRANSLATIONS.md)
-  preload: firstSceneAssets(assetConfig), // the files the first scene draws
+  fonts: gameFonts(assetConfig), // the fonts AssetConfig declares
+  preload: preloadAssets(assetConfig), // the images the first scene draws
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./MyGameScreen').then((m) => m.MyGameScreen),
@@ -106,7 +107,7 @@ The core handles launch params, the loading lifecycle (session, fonts, screen co
 
 - Keep `index.ts` light: it is in the boot bundle. Import the screen only through `loadScreen`, and import asset lists from config files, never from scene classes (that would pull Pixi into the boot bundle).
 - A Pixi game sets `renderer: 'pixi'` in `GameConfig.ts` and `startup: pixiStartup` in `index.ts` (`import { pixiStartup } from 'pixi/startup'`), and marks exactly one stage on its first screen `<PixiStage critical ...>`; the loading overlay stays up until that stage has drawn its first frame. The boot itself imports no renderer: `pixiStartup` loads Pixi through `import()`. A DOM game declares no `startup`.
-- Only files the first scene draws are marked `firstScene` (they become `preload`). Use small game atlases (a 3-frame atlas, not a 21-frame shared one) and optimised SVGs.
+- Only what the first screen needs is marked `preload: true`. Use small game atlases (a 3-frame atlas, not a 21-frame shared one) and optimised SVGs.
 - Files under `public/assets` are referenced through `assetUrl()` (`core/boot/assetUrl`), never as `/assets/...`: builds are served from any path and the URL carries a content version.
 
 ### 5. Build the screens

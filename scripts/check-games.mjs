@@ -129,6 +129,8 @@ for (const id of ids) {
     for (const field of ['id', 'title', 'renderer', 'translations'])
       if (!new RegExp(`^\\s*${field}:\\s*gameConfig\\.${field}\\b`, 'm').test(index))
         problems.push(`${where}/index.ts: must register ${field}: gameConfig.${field} (config/GameConfig.ts)`);
+    if (!/^\s*fonts:\s*gameFonts\(assetConfig\)/m.test(index))
+      problems.push(`${where}/index.ts: must register fonts: gameFonts(assetConfig) (config/AssetConfig.ts)`);
 
   // 4. definition conventions
   const renderer = meta?.renderer;

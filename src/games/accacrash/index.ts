@@ -1,7 +1,7 @@
 // Game entry: the only file the core reads. Everything else in this folder belongs to the game.
 // Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen. Identity and
 // assets come from config/ (GameConfig.ts, AssetConfig.ts), the game's source of truth.
-import { firstSceneAssets } from 'core/config/gameConfig';
+import { gameFonts, preloadAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 import { mockInitError } from 'core/services/mockTransport';
 import { pixiStartup } from 'pixi/startup';
@@ -15,8 +15,9 @@ export default defineGame({
   title: gameConfig.title,
   renderer: gameConfig.renderer,
   translations: gameConfig.translations,
+  fonts: gameFonts(assetConfig), // the fonts config/AssetConfig.ts declares
   startup: pixiStartup, // preloads, warms Pixi and waits for the critical stage, all through import()
-  preload: firstSceneAssets(assetConfig), // the files config/AssetConfig.ts marks firstScene
+  preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./AccaCrashScreen').then((m) => m.AccaCrashScreen),

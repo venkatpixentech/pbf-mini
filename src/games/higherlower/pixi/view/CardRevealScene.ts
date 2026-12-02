@@ -6,6 +6,8 @@ import type { PixiScene, SceneContext, StageAsset } from 'pixi/scene';
 import { startBurst } from 'pixi/wrapper/PixParticleComp';
 
 import { TIER_COLORS, type Tier } from '../config/tier';
+import { preloadAssets } from 'core/config/gameConfig';
+
 import { assetConfig } from '../../config/AssetConfig';
 import { BACK, CARD, cardRevealConfig, FACE, NATIONS, type Nation, VS } from '../config/cardReveal.config';
 import { higherLowerPixiConfig } from '../config/game.config';
@@ -27,8 +29,8 @@ export type Card = {
 export type CardRevealProps = { current: Card; next: Card | null; celebrate: string | null };
 export type CardRevealEvent = { type: 'REVEAL_DONE'; ovr: number; tier: Tier };
 
-/** The stage's assets: the game's declared assets (config/AssetConfig.ts). */
-export const CARD_REVEAL_ASSETS: StageAsset[] = assetConfig.assets.map(({ alias, src }) => ({ alias, src }));
+/** The stage's assets: the images config/AssetConfig.ts marks preload (fonts are registered by the boot, not the stage). */
+export const CARD_REVEAL_ASSETS: StageAsset[] = preloadAssets(assetConfig);
 
 const { timings: T, layout } = cardRevealConfig;
 const { width: W, height: H } = CARD;

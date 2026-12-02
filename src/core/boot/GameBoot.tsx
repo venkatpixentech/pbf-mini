@@ -6,13 +6,12 @@ import { fetchDictionary } from 'core/translations/fetchDictionary';
 import { useCoreT } from 'core/translations/react';
 import { AppShell } from 'core/ui/AppShell';
 
+import { firstScreenFonts } from './fonts';
 import { readLaunchParams } from './launchParams';
 import { withTimeout } from './loadQueue';
 import { markStartup, onCriticalScene } from './startup';
 import { bootTextKeys, sessionFailureCode, startupErrorScreen } from './startupError';
 
-// Fonts the first screen renders with (Pixi text is drawn with whatever font is loaded at that moment).
-const FONTS = ['900 20px Degular', '700 20px Degular', '400 15px "Avenir Next"', '800 15px "Avenir Next"'];
 const FONT_TIMEOUT_MS = 3000; // after this the game starts with the fallback font instead of waiting
 const INIT_TIMEOUT_MS = 15000;
 const ASSET_TIMEOUT_MS = 15000;
@@ -89,6 +88,9 @@ export function GameBoot<Api extends { init(): Promise<Init> }, Init extends Cor
 
     // Real progress: one unit per font, per critical asset and for the session; two for the screen code;
     // one for the first frame of a critical scene (reported by the playable step below).
+    // The fonts the first screen renders with (GameConfig fonts marked firstScreen; Pixi text is drawn with whatever
+    // font is loaded at that moment, so the boot waits for them, briefly).
+    const FONTS = firstScreenFonts(game.fonts);
     const total = 1 + 1 + FONTS.length + 2 + game.preload.length + (startup.awaitCriticalScene ? 1 : 0);
     const parts = new Map<string, number>();
     const report = (key: string, units: number) => {

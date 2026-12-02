@@ -1,25 +1,28 @@
-// PBF fonts, served from public/assets/common like every other asset. The build does not
-// process public files, so CSS cannot reference them by a path that survives any deployment folder; this registers
-// them through assetUrl() instead (base-relative, content-hashed). Weights: Degular 900/700, Avenir Next 400/600/800.
-// The four first-screen faces are preloaded by the startup-hints plugin in vite.config.ts; Demi loads on first use.
+// Registers the fonts a game declares in its config/GameConfig.ts (fonts). The files live in public/assets (shared ones
+// in common/fonts/, a game's own under <id>/). The build does not process public files, so CSS cannot reference them
+// by a path that survives any deployment folder; this registers them through assetUrl() instead (base-relative,
+// content-hashed). The faces marked firstScreen are preloaded by the startup-hints plugin (vite.config.ts) and waited
+// for by GameBoot; the rest load on first use.
 import { assetUrl } from 'core/boot/assetUrl';
+import type { GameFonts } from 'core/game/defineGame';
 
-const FACES: Array<[family: string, file: string, weight: number]> = [
-  ['Degular', 'Degular-Black', 900],
-  ['Degular', 'Degular-Bold', 700],
-  ['Avenir Next', 'AvenirNextLTPro-Regular', 400],
-  ['Avenir Next', 'AvenirNextLTPro-Demi', 600],
-  ['Avenir Next', 'AvenirNextLTPro-Bold', 800],
-];
+import { fontStack, setFontFamilies } from './fontStack';
 
-export const fontPath = (file: string) => `common/fonts/${file}.woff2`;
-export const FIRST_SCREEN_FONTS = ['Degular-Black', 'Degular-Bold', 'AvenirNextLTPro-Regular', 'AvenirNextLTPro-Bold'];
-
-export function installFonts(): void {
+/** Adds an @font-face for every face, and points the display and body roles (CSS and Pixi) at the game's families. */
+export function installFonts(fonts: GameFonts): void {
   const style = document.createElement('style');
-  style.textContent = FACES.map(
-    ([family, file, weight]) =>
-      `@font-face{font-family:'${family}';src:url('${assetUrl(fontPath(file))}') format('woff2');font-weight:${weight};font-display:swap}`,
-  ).join('');
+  style.textContent = fonts.faces
+    .map(
+      (f) =>
+        `@font-face{font-family:'${f.family}';src:url('${assetUrl(f.file)}') format('woff2');font-weight:${f.weight};font-display:swap}`,
+    )
+    .join('');
   document.head.appendChild(style);
+  setFontFamilies(fonts.display, fonts.body);
+  document.documentElement.style.setProperty('--font-display', fontStack('display'));
+  document.documentElement.style.setProperty('--font-body', fontStack('body'));
 }
+
+/** The faces the first screen needs, as `document.fonts.load()` descriptors (e.g. `900 20px "Degular"`). */
+export const firstScreenFonts = (fonts: GameFonts): string[] =>
+  fonts.faces.filter((f) => f.firstScreen).map((f) => `${f.weight} 20px "${f.family}"`);

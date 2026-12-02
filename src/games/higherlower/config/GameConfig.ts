@@ -6,8 +6,8 @@ export const gameConfig = {
   title: 'Higher or Lower',
   version: '0.1.0',
   renderer: 'pixi', // the card reveal is a Pixi scene; everything else is React
-  // Markets, odds, stakes and round timing all come from the (mock) API; the client has no game settings of its own.
   // English only for now; add a language by adding public/assets/common/locale/<lang>.json and public/assets/higherlower/locale/<lang>.json
   translations: { languages: ['en'], gameText: true },
+  // Markets, odds, stakes and round timing all come from the (mock) API; the client has no game settings of its own.
   settings: {},
 } as const satisfies GameConfig;

@@ -7,8 +7,9 @@ import {
   assetSrc,
   canMove,
   defineStates,
-  firstSceneAssets,
+  gameFonts,
   type GameConfig,
+  preloadAssets,
   roundPhases,
   type UIConfig,
   validateAssetConfig,
@@ -39,33 +40,63 @@ assert.throws(() => validateGameConfig({ ...game, title: ' ' }), /title/);
 assert.throws(() => validateGameConfig({ ...game, version: '1.0' }), /semver/);
 assert.throws(() => validateGameConfig({ ...game, renderer: 'canvas' as 'dom' }), /renderer/);
 
+// AssetConfig: every file the game loads, fonts included
+const black = {
+  alias: 'black',
+  src: 'common/fonts/Degular-Black.woff2',
+  font: ['Degular', 900] as const,
+  preload: true,
+};
+const sans = { alias: 'sans', src: 'probe/fonts/ProbeSans-Regular.woff2', font: ['Probe Sans', 400] as const };
+const fonts = { display: 'Degular', body: 'Probe Sans' };
 const assets: AssetConfig = {
+  fonts,
   assets: [
-    { alias: 'badges', src: 'probe/images/badges.json', firstScene: true },
+    black,
+    sans,
+    { alias: 'badges', src: 'probe/images/badges.json', preload: true },
     { alias: 'flag', src: 'common/images/flag.svg' },
   ],
 };
 validateAssetConfig(assets, 'pixi', 'probe');
-validateAssetConfig({ assets: [] }, 'dom', 'probe');
-assert.throws(() => validateAssetConfig(assets, 'dom', 'probe'), /firstScene is for Pixi games/);
-assert.throws(() => validateAssetConfig({ assets: [{ alias: 'x', src: 'other/a.png' }] }, 'dom', 'probe'), /common\//);
-assert.throws(() => validateAssetConfig({ assets: [{ alias: 'x', src: '/probe/a.png' }] }, 'dom'), /assets root/);
-assert.throws(() => validateAssetConfig({ assets: [{ alias: 'x', src: 'probe/../a.png' }] }, 'dom'), /assets root/);
-assert.throws(() => validateAssetConfig({ assets: [{ alias: 'x', src: 'https://cdn/a.png' }] }, 'dom'), /assets root/);
+const only = (...list: AssetConfig['assets']): AssetConfig => ({ fonts, assets: [black, sans, ...list] });
+validateAssetConfig(only(), 'dom', 'probe'); // a React game: fonts only
+assert.throws(() => validateAssetConfig(assets, 'dom', 'probe'), /preloading an image is for Pixi games/);
+assert.throws(() => validateAssetConfig(only({ alias: 'x', src: 'other/a.png' }), 'dom', 'probe'), /common\//);
+assert.throws(() => validateAssetConfig(only({ alias: 'x', src: '/probe/a.png' }), 'dom'), /assets root/);
+assert.throws(() => validateAssetConfig(only({ alias: 'x', src: 'probe/../a.png' }), 'dom'), /assets root/);
+assert.throws(() => validateAssetConfig(only({ alias: 'x', src: 'https://cdn/a.png' }), 'dom'), /assets root/);
+assert.throws(() => validateAssetConfig(only({ alias: 'black', src: 'common/b.png' }), 'dom'), /duplicate alias/);
+// font rules
+assert.throws(() => validateAssetConfig({ fonts, assets: [] }, 'dom'), /at least one font/);
 assert.throws(
-  () =>
-    validateAssetConfig(
-      {
-        assets: [
-          { alias: 'x', src: 'common/a' },
-          { alias: 'x', src: 'common/b' },
-        ],
-      },
-      'dom',
-    ),
-  /duplicate alias/,
+  () => validateAssetConfig({ ...assets, fonts: { ...fonts, display: 'Nope' } }, 'pixi'),
+  /fonts.display "Nope"/,
 );
-assert.deepEqual(firstSceneAssets(assets), [{ alias: 'badges', src: 'probe/images/badges.json' }]);
+assert.throws(() => validateAssetConfig({ ...assets, fonts: { ...fonts, body: 'Nope' } }, 'pixi'), /fonts.body "Nope"/);
+assert.throws(
+  () => validateAssetConfig(only({ ...black, alias: 'b2', font: ['Degular', 950] }), 'dom'),
+  /weight must be/,
+);
+assert.throws(
+  () => validateAssetConfig(only({ ...black, alias: 'b2', src: 'common/fonts/D.ttf', font: ['X', 400] }), 'dom'),
+  /\.woff2/,
+);
+assert.throws(() => validateAssetConfig(only({ ...black, alias: 'b2' }), 'dom'), /declared twice/);
+// helpers
+assert.deepEqual(
+  preloadAssets(assets),
+  [{ alias: 'badges', src: 'probe/images/badges.json' }],
+  'fonts are not stage assets',
+);
+assert.deepEqual(gameFonts(assets), {
+  display: 'Degular',
+  body: 'Probe Sans',
+  faces: [
+    { family: 'Degular', weight: 900, file: 'common/fonts/Degular-Black.woff2', firstScreen: true },
+    { family: 'Probe Sans', weight: 400, file: 'probe/fonts/ProbeSans-Regular.woff2', firstScreen: false },
+  ],
+});
 assert.equal(assetSrc(assets, 'flag'), 'common/images/flag.svg');
 assert.throws(() => assetSrc(assets, 'missing'), /not declared/);
 
@@ -102,7 +133,7 @@ assert.throws(() => validateUIConfig({ ...ui, timing: { matchMs: -1 } }), /0 or 
 const sound = { soundPath: 'probe/sounds/', soundFiles: [] };
 validateGameConfigs('probe', {
   gameConfig: game,
-  assetConfig: { assets: [] },
+  assetConfig: only(),
   soundLoadConfig: sound,
   statesConfig: round,
   uiConfig: ui,
@@ -111,7 +142,7 @@ assert.throws(
   () =>
     validateGameConfigs('probe', {
       gameConfig: game,
-      assetConfig: { assets: [] },
+      assetConfig: only(),
       soundLoadConfig: { soundPath: 'other/sounds/', soundFiles: [] },
       statesConfig: round,
       uiConfig: ui,

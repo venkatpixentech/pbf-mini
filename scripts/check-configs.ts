@@ -3,7 +3,7 @@
 // For each game it loads the five config files in src/games/<id>/config/ and checks:
 //   - each file exists and exports its config (gameConfig, assetConfig, soundLoadConfig, statesConfig, uiConfig)
 //   - the configs are valid together (core/config/gameConfig.ts validateGameConfigs)
-//   - every file AssetConfig declares exists under the assets root, and so does every file a declared JSON atlas
+//   - every file AssetConfig declares (fonts, images, atlases) exists under the assets root, and so does every file a declared JSON atlas
 //     names (its meta.image), so a missing texture fails here and not in the player's browser
 //   - every language GameConfig translations.languages lists has a valid shared dictionary (public/assets/common/locale/<lang>.json)
 //     and, with translations.gameText, a valid game dictionary (<id>/locale/<lang>.json): string values and

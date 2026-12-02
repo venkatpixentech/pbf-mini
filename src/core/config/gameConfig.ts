@@ -1,8 +1,9 @@
 // The five config files every game keeps in src/games/<id>/config/ (docs/03-GAME-DEVELOPMENT-GUIDE.md):
 //
-//   GameConfig.ts       gameConfig        id, title, version, renderer and game settings
-//   AssetConfig.ts      assetConfig       every local file the game loads, game-owned or shared; Pixi games mark
-//                                         the assets their first scene needs
+//   GameConfig.ts       gameConfig        id, title, version, renderer, translations and game settings
+//   AssetConfig.ts      assetConfig       every file the game loads (fonts, images, atlases), game-owned or shared;
+//                                         the game takes its assets from here by alias. `fonts` names the display and
+//                                         body families; `preload` marks what the first screen needs
 //   SoundLoadConfig.ts  soundLoadConfig   sound files and playback mappings (core/audio/SoundConfig.ts); a silent
 //                                         game declares an empty list
 //   StatesConfig.ts     statesConfig      the client phases the screen shows and the moves between them
@@ -13,7 +14,7 @@
 // (mock) API does. Plain TypeScript with relative imports and no browser objects, so the files and their
 // validators run in Node (npm run check, and the build's asset check).
 import { type SoundGameConfig, validateSoundConfig } from '../audio/SoundConfig.ts';
-import type { GameTranslations, PreloadAsset } from '../game/defineGame.ts';
+import type { GameFonts, GameTranslations, PreloadAsset } from '../game/defineGame.ts';
 import { LANGUAGE_CODE } from '../translations/dictionary.ts';
 import type { PhaseDef } from '../services/RoundEngine.ts';
 
@@ -35,12 +36,26 @@ export type GameConfig = {
   settings: Readonly<Record<string, unknown>>;
 };
 
-/** A local file the game loads, relative to the assets root: `<id>/...` (its own) or `common/...` (shared). */
+/**
+ * A local file the game loads (font, image, atlas, ...), relative to the assets root: `<id>/...` (its own) or
+ * `common/...` (shared). The game's code takes every asset from AssetConfig by its alias.
+ */
 export type AssetDecl = PreloadAsset & {
-  /** Pixi games: the first scene draws it, so the boot preloads it. */
-  firstScene?: boolean;
+  /** A font face: its family and weight (the file is a .woff2). */
+  font?: readonly [family: string, weight: number];
+  /**
+   * The first screen needs it, so it is loaded during boot: a font is preloaded and briefly waited for; an image or
+   * atlas (Pixi games) is loaded before the first scene draws.
+   */
+  preload?: boolean;
 };
-export type AssetConfig = { assets: readonly AssetDecl[] };
+
+export type AssetConfig = {
+  /** Which font family is used for titles and numbers (display) and for everything else (body). */
+  fonts: { display: string; body: string };
+  /** Every file the game loads. */
+  assets: readonly AssetDecl[];
+};
 
 /** A client state and the states the screen may move to from it. */
 export type StateDef<S extends string> = { next: readonly S[] };
@@ -89,6 +104,8 @@ export function validateGameConfig(c: GameConfig, folder?: string): void {
 /** `gameId` limits game-owned paths to the game's own folder (another game's files are never loaded). */
 export function validateAssetConfig(c: AssetConfig, renderer: Renderer, gameId?: string): void {
   const aliases = new Set<string>();
+  const faces = new Set<string>();
+  const families = new Set<string>();
   for (const a of c.assets) {
     const at = `AssetConfig.${a.alias || '(no alias)'}`;
     if (!a.alias) throw new Error(`${at}: alias is required`);
@@ -99,8 +116,22 @@ export function validateAssetConfig(c: AssetConfig, renderer: Renderer, gameId?:
     const root = a.src.split('/')[0];
     if (gameId !== undefined && root !== 'common' && root !== gameId)
       throw new Error(`${at}: src must be under common/ or ${gameId}/`);
-    if (a.firstScene && renderer !== 'pixi') throw new Error(`${at}: firstScene is for Pixi games`);
+    if (a.font) {
+      const [family, weight] = a.font;
+      if (!family?.trim()) throw new Error(`${at}: font family is required`);
+      if (!(Number.isInteger(weight) && weight >= 100 && weight <= 900 && weight % 100 === 0))
+        throw new Error(`${at}: font weight must be 100, 200, ... 900`);
+      if (!/\.woff2$/.test(a.src)) throw new Error(`${at}: a font must be a .woff2 file`);
+      if (faces.has(`${family}/${weight}`)) throw new Error(`${at}: font ${family} ${weight} is declared twice`);
+      faces.add(`${family}/${weight}`);
+      families.add(family);
+    } else if (a.preload && renderer !== 'pixi')
+      throw new Error(`${at}: preloading an image is for Pixi games (a React screen loads its images itself)`);
   }
+  if (!families.size) throw new Error('AssetConfig: declare at least one font (an asset with `font`)');
+  for (const role of ['display', 'body'] as const)
+    if (!families.has(c.fonts?.[role]))
+      throw new Error(`AssetConfig: fonts.${role} "${c.fonts?.[role]}" is not the family of a declared font`);
 }
 
 export function validateStatesConfig<S extends string>(c: StatesConfig<S>): void {
@@ -140,9 +171,18 @@ export function validateUIConfig(c: UIConfig): void {
 
 // ---- helpers the games use ----
 
-/** The assets the boot preloads: those a Pixi game marks firstScene. */
-export const firstSceneAssets = (c: AssetConfig): PreloadAsset[] =>
-  c.assets.filter((a) => a.firstScene).map(({ alias, src }) => ({ alias, src }));
+/** The images and atlases the boot preloads for the first scene (Pixi games): the non-font assets marked preload. */
+export const preloadAssets = (c: AssetConfig): PreloadAsset[] =>
+  c.assets.filter((a) => a.preload && !a.font).map(({ alias, src }) => ({ alias, src }));
+
+/** The game's fonts for the boot: the display/body families and every font asset (preload ones are the first screen's). */
+export const gameFonts = (c: AssetConfig): GameFonts => ({
+  display: c.fonts.display,
+  body: c.fonts.body,
+  faces: c.assets.flatMap((a) =>
+    a.font ? [{ family: a.font[0], weight: a.font[1], file: a.src, firstScreen: !!a.preload }] : [],
+  ),
+});
 
 /** The path of a declared asset; throws for an undeclared alias, so a screen only loads what the config declares. */
 export function assetSrc(c: AssetConfig, alias: string): string {

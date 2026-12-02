@@ -3,11 +3,11 @@
 // the shared Pixi core needs from the game.
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 
-import { firstSceneAssets } from '../../../../core/config/gameConfig.ts';
+import { preloadAssets } from '../../../../core/config/gameConfig.ts';
 import { assetConfig } from '../../config/AssetConfig.ts';
 import { confettiConfig } from './confetti.config.ts';
 
 export const higherLowerPixiConfig = {
-  preload: firstSceneAssets(assetConfig), // declared in config/AssetConfig.ts
+  preload: preloadAssets(assetConfig), // declared in config/AssetConfig.ts
   effects: { win: confettiConfig },
 } satisfies PixiGameConfig;

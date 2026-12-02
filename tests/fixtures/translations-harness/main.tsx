@@ -38,6 +38,8 @@ const game = defineGame({
   renderer: 'pixi',
   startup: pixiStartup,
   translations: { languages: ['en', 'zz'], gameText: true },
+  // system fonts only: this page tests translations, not font loading (no font files in its fixture assets)
+  fonts: { display: 'system-ui', body: 'system-ui', faces: [] },
   preload: [],
   createApi: () => ({ init: async () => ({ balance: 100, currency: 'GBP', stakes: [1] }) }),
   loadScreen: async () => ProbeScreen,

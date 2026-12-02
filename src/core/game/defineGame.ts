@@ -11,6 +11,21 @@ export type GameScreenProps<Api, Init> = { api: Api; init: Init; launch: LaunchP
 /** The game's languages (always including 'en') and whether it has its own text in public/assets/<id>/locale/. */
 export type GameTranslations = { languages: readonly string[]; gameText: boolean };
 
+/** One font file: its family name, its weight, and its path under the assets root (`common/fonts/...` or `<id>/...`). */
+export type FontFaceDecl = {
+  family: string;
+  file: string;
+  weight: number;
+  /** The first screen shows this face: the build preloads it and the boot waits for it (briefly, never fatal). */
+  firstScreen?: boolean;
+};
+
+/**
+ * The fonts a game uses (config/GameConfig.ts). `display` (titles, numbers) and `body` (everything else) name families
+ * from `faces`; they become the CSS --font-display / --font-body and the Pixi theme's 'display' / 'body' fonts.
+ */
+export type GameFonts = { display: string; body: string; faces: readonly FontFaceDecl[] };
+
 /** An asset the first screen needs: a unique alias and a path relative to the assets root. Renderer-neutral. */
 export type PreloadAsset = { alias: string; src: string };
 
@@ -45,6 +60,8 @@ export type GameDefinition<Api extends { init(): Promise<Init> }, Init extends C
    * selected language is fetched. From config/GameConfig.ts (translations).
    */
   translations: GameTranslations;
+  /** The fonts the game uses and which of them the first screen needs. From config/GameConfig.ts (fonts). */
+  fonts: GameFonts;
   /** Assets the first screen needs, loaded during boot by `startup.preload`. Everything else loads on demand. */
   preload: PreloadAsset[];
   createApi(launch: LaunchParams): Api;

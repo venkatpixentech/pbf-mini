@@ -68,7 +68,7 @@ const pieces = {
     ? "  // Audio is optional and lazy: useSound loads the sound code and files after the screen, and unlocks on the first tap or key.\n  const sound = useSound(soundLoadConfig, { storageKey: uiConfig.storage.sound });\n  const settings = useSoundSettings(sound?.service ?? null);\n"
     : '',
   __ASSET_HINT__: scene
-    ? '\n// Mark the files the first scene draws with firstScene: true; the boot preloads them before the overlay lifts.'
+    ? '\n// Mark the images the first scene draws with preload: true; the boot loads them before the overlay lifts.'
     : '',
   __SOUND_STORAGE__: sound ? "  storage: { sound: 'pbf-__ID__:sound-v1' }, // where the player's mute choice is kept\n" : '',
   __SOUND_ENTRIES__: sound
@@ -88,7 +88,7 @@ const files = {
   'index.ts': `// Game entry: the only file the core reads. Everything else in this folder belongs to the game.
 // Keep imports here light: this file is in the boot bundle. The screen loads through loadScreen. Identity and
 // assets come from config/ (GameConfig.ts, AssetConfig.ts), the game's source of truth.
-import { firstSceneAssets } from 'core/config/gameConfig';
+import { gameFonts, preloadAssets } from 'core/config/gameConfig';
 import { defineGame } from 'core/game/defineGame';
 __STARTUP_IMPORT__import { mockInitError } from 'core/services/mockTransport';
 
@@ -101,7 +101,8 @@ export default defineGame({
   title: gameConfig.title,
   renderer: gameConfig.renderer,
   translations: gameConfig.translations, // languages and the game's own text (docs/08-TRANSLATIONS.md)
-__STARTUP__  preload: firstSceneAssets(assetConfig), // the files config/AssetConfig.ts marks firstScene
+  fonts: gameFonts(assetConfig), // the fonts config/AssetConfig.ts declares
+__STARTUP__  preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
   // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('./__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
@@ -128,7 +129,17 @@ export const gameConfig = {
 import type { AssetConfig } from '../../../core/config/gameConfig.ts';
 
 export const assetConfig = {
-  assets: [],
+  // titles and numbers use display, everything else body (CSS and Pixi text follow both)
+  fonts: { display: 'Degular', body: 'Avenir Next' },
+  assets: [
+    // fonts: preload ones are loaded before the first screen; a game's own font goes in public/assets/__ID__/fonts/
+    { alias: 'degularBlack', src: 'common/fonts/Degular-Black.woff2', font: ['Degular', 900], preload: true },
+    { alias: 'degularBold', src: 'common/fonts/Degular-Bold.woff2', font: ['Degular', 700], preload: true },
+    { alias: 'avenirRegular', src: 'common/fonts/AvenirNextLTPro-Regular.woff2', font: ['Avenir Next', 400], preload: true },
+    { alias: 'avenirDemi', src: 'common/fonts/AvenirNextLTPro-Demi.woff2', font: ['Avenir Next', 600] },
+    { alias: 'avenirBold', src: 'common/fonts/AvenirNextLTPro-Bold.woff2', font: ['Avenir Next', 800], preload: true },
+    // images, atlases, ...
+  ],
 } satisfies AssetConfig;
 `,
   'config/SoundLoadConfig.ts': `// __TITLE__: sound files and playback mappings (core/audio). An empty list means a silent game.
@@ -383,11 +394,11 @@ if (scene) {
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 import type { CanvasConfig, ElementConfig } from 'pixi/viewConfig';
 
-import { firstSceneAssets } from '../../../../core/config/gameConfig.ts';
+import { preloadAssets } from '../../../../core/config/gameConfig.ts';
 import { assetConfig } from '../../config/AssetConfig.ts';
 
 export const __ID__PixiConfig = {
-  preload: firstSceneAssets(assetConfig), // the files config/AssetConfig.ts marks firstScene
+  preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
   design: { width: 720, height: 360, fit: 'contain' },
 } satisfies PixiGameConfig;
 

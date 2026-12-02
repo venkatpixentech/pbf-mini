@@ -1,6 +1,20 @@
-// Last Man Standing: every local file the game loads. None: its screens are drawn with CSS and text.
+// Last Man Standing: every local file the game loads: only its fonts (the screens are drawn with CSS and text).
 import type { AssetConfig } from '../../../core/config/gameConfig.ts';
 
 export const assetConfig = {
-  assets: [],
+  // titles and numbers use display, everything else body (CSS and Pixi text follow both)
+  fonts: { display: 'Degular', body: 'Avenir Next' },
+  assets: [
+    // fonts (display and body families above)
+    { alias: 'degularBlack', src: 'common/fonts/Degular-Black.woff2', font: ['Degular', 900], preload: true },
+    { alias: 'degularBold', src: 'common/fonts/Degular-Bold.woff2', font: ['Degular', 700], preload: true },
+    {
+      alias: 'avenirRegular',
+      src: 'common/fonts/AvenirNextLTPro-Regular.woff2',
+      font: ['Avenir Next', 400],
+      preload: true,
+    },
+    { alias: 'avenirDemi', src: 'common/fonts/AvenirNextLTPro-Demi.woff2', font: ['Avenir Next', 600] },
+    { alias: 'avenirBold', src: 'common/fonts/AvenirNextLTPro-Bold.woff2', font: ['Avenir Next', 800], preload: true },
+  ],
 } satisfies AssetConfig;

@@ -3,9 +3,9 @@
 // crashCurve.config.ts.
 import type { PixiGameConfig } from 'pixi/GameConfigProxy';
 
-import { firstSceneAssets } from '../../../../core/config/gameConfig.ts';
+import { preloadAssets } from '../../../../core/config/gameConfig.ts';
 import { assetConfig } from '../../config/AssetConfig.ts';
 
 export const accaCrashPixiConfig = {
-  preload: firstSceneAssets(assetConfig),
+  preload: preloadAssets(assetConfig),
 } satisfies PixiGameConfig;

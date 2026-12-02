@@ -7,7 +7,7 @@ keep them small.
 
 | Location | What | How it is served |
 |---|---|---|
-| `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Referenced from `src/styles.css` by absolute `/assets/...` URL (Vite rewrites it for the base path); the four first-screen weights are preloaded by the startup-hints plugin |
+| `public/assets/common/fonts/*.woff2` | PBF fonts: Degular Black/Bold, Avenir Next Regular/Demi/Bold (lossless WOFF2 conversions of PBF's TTF/OTF) | Each game lists the faces it uses as assets in its `config/AssetConfig.ts` (`font: [family, weight]`, and `fonts: { display, body }`); `core/boot/fonts.ts` registers them through `assetUrl()` at startup, and the faces marked `preload` are preloaded by the startup-hints plugin and briefly waited for by the boot. A game's own font goes in `public/assets/<id>/fonts/`. The build fails if a declared font file is missing |
 | `public/assets/common/` | Shared art: `icon/` (stat icons), `images/countryIcons/` (flags) | Copied into every build; addressed with `assetUrl()` |
 | `public/assets/<id>/` | One game's own art (today: `higherlower/images/badges.{json,png}`) | Copied only into that game's build |
 
