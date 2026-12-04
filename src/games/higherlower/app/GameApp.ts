@@ -16,7 +16,7 @@ export default defineGame({
   fonts: gameFonts(assetConfig), // the fonts config/AssetConfig.ts declares
   startup: pixiStartup, // preloads, warms Pixi and waits for the critical stage, all through import()
   preload: preloadAssets(assetConfig), // the images config/AssetConfig.ts marks preload
-  // MOCK: replace with the real backend client once the contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
+  // MOCK: select api/client.ts here after supplying the confirmed backend mapping (docs/09-BACKEND-INTEGRATION.md).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('../views/HigherLowerScreen').then((m) => m.HigherLowerScreen),
 });

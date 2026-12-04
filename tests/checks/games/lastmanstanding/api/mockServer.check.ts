@@ -12,6 +12,8 @@ const seeded = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
 };
+let ridN = 0;
+const rid = () => `req-${++ridN}`;
 const fresh = (seed = 1) => createMockServer({ latencyMs: 0, random: seeded(seed) });
 const available = (g: Game) => g.teams.filter((t) => !g.used.includes(t.code));
 const fixtureOf = (g: Game, code: string): Fixture => g.schedule[g.gw].find((f) => f.home === code || f.away === code)!;
@@ -30,13 +32,13 @@ assert.equal(init.modes.length, 3);
 await assert.rejects(createMockServer({ latencyMs: 0, initError: 'MAINTENANCE' }).init(), { code: 'MAINTENANCE' });
 
 // start: validation and stake
-await assert.rejects(api.start('nope', 'easy', 5), { code: 'INVALID_LEAGUE' });
-await assert.rejects(api.start('epl', 'nope', 5), { code: 'INVALID_MODE' });
-await assert.rejects(api.start('epl', 'easy', 7), { code: 'INVALID_STAKE' });
-const started = await api.start('epl', 'medium', 5);
+await assert.rejects(api.start('nope', 'easy', 5, rid()), { code: 'INVALID_LEAGUE' });
+await assert.rejects(api.start('epl', 'nope', 5, rid()), { code: 'INVALID_MODE' });
+await assert.rejects(api.start('epl', 'easy', 7, rid()), { code: 'INVALID_STAKE' });
+const started = await api.start('epl', 'medium', 5, rid());
 assert.equal(started.balance, init.balance - 5, 'stake is taken');
 const g0 = started.game;
-await assert.rejects(api.start('epl', 'medium', 5), { code: 'GAME_ACTIVE' });
+await assert.rejects(api.start('epl', 'medium', 5, rid()), { code: 'GAME_ACTIVE' });
 
 // fixtures: 20 clubs, 38 weeks, every pair meets home and away, probabilities sum to 1
 assert.equal(g0.teams.length, 20);
@@ -65,34 +67,34 @@ assert.ok(matchProbs(strong, weak)[0] > matchProbs(weak, strong)[0]);
 assert.ok(matchProbs(t[strong.code], t[strong.code])[0] > matchProbs(t[strong.code], t[strong.code])[2], 'home edge');
 
 // pick: unknown team, then play until the first result
-await assert.rejects(api.pick(g0.id, 'ZZZ'), { code: 'UNKNOWN_TEAM' });
-await assert.rejects(api.pick('other', g0.teams[0].code), { code: 'NO_GAME' });
-await assert.rejects(api.cashOut(g0.id), { code: 'CANNOT_CASH_OUT' });
+await assert.rejects(api.pick(g0.id, 'ZZZ', rid()), { code: 'UNKNOWN_TEAM' });
+await assert.rejects(api.pick('other', g0.teams[0].code, rid()), { code: 'NO_GAME' });
+await assert.rejects(api.cashOut(g0.id, rid()), { code: 'CANNOT_CASH_OUT' });
 const game = g0;
 const balance = started.balance;
-const result = await api.pick(game.id, bestPick(game));
+const result = await api.pick(game.id, bestPick(game), rid());
 assert.equal(result.results.length, 10, 'whole week is played');
 if (result.won) {
   assert.equal(result.game.wins, 1);
   assert.equal(result.game.gw, 1);
   assert.equal(result.game.used.length, 1);
-  await assert.rejects(api.pick(game.id, result.game.used[0]), { code: 'TEAM_USED' });
-  const cash = await api.cashOut(game.id);
+  await assert.rejects(api.pick(game.id, result.game.used[0], rid()), { code: 'TEAM_USED' });
+  const cash = await api.cashOut(game.id, rid());
   assert.equal(cash.amount, Math.round(5 * g0.ladder[0] * 100) / 100, 'cash out pays the ladder rung');
   assert.equal(cash.balance, Math.round((result.balance + cash.amount) * 100) / 100);
-  await assert.rejects(api.pick(game.id, bestPick(result.game)), { code: 'GAME_OVER' });
+  await assert.rejects(api.pick(game.id, bestPick(result.game), rid()), { code: 'GAME_OVER' });
 } else {
   assert.equal(result.game.over, true, 'a draw or defeat ends the game');
   assert.equal(result.balance, balance, 'a lost game pays nothing');
-  await assert.rejects(api.cashOut(game.id), { code: 'GAME_OVER' });
+  await assert.rejects(api.cashOut(game.id, rid()), { code: 'GAME_OVER' });
 }
 
 // a played game can start again; a loss never pays
 for (let seed = 1; seed < 60; seed++) {
   const s = fresh(seed);
   const before = (await s.init()).balance;
-  const { game: gm } = await s.start('laliga', 'hard', 2);
-  const r = await s.pick(gm.id, bestPick(gm));
+  const { game: gm } = await s.start('laliga', 'hard', 2, rid());
+  const r = await s.pick(gm.id, bestPick(gm), rid());
   if (!r.won) {
     assert.equal(r.balance, before - 2);
     break;
@@ -108,10 +110,10 @@ const sim = createMockServer({ latencyMs: 0, random: rnd, startBalance: 1e6 });
 for (let i = 0; i < GAMES; i++) {
   const league = ['epl', 'laliga', 'bra'][i % 3];
   const mode = ['easy', 'medium', 'hard'][Math.floor(i / 3) % 3];
-  const { game: gm } = await sim.start(league, mode, 1);
+  const { game: gm } = await sim.start(league, mode, 1, rid());
   staked += 1;
-  const r = await sim.pick(gm.id, bestPick(gm));
-  if (r.won) returned += (await sim.cashOut(gm.id)).amount;
+  const r = await sim.pick(gm.id, bestPick(gm), rid());
+  if (r.won) returned += (await sim.cashOut(gm.id, rid())).amount;
 }
 const rtp = returned / staked;
 assert.ok(rtp > 0.8 && rtp < 1.0, `round-1 return ${rtp.toFixed(4)} should be just under 1`);
@@ -119,9 +121,9 @@ assert.ok(rtp > 0.8 && rtp < 1.0, `round-1 return ${rtp.toFixed(4)} should be ju
 // mock wallet reset: refused mid-game, restores the starting balance once the game is over
 {
   const s = createMockServer({ latencyMs: 0, random: seeded(5) });
-  let cur = (await s.start('epl', 'easy', 10)).game;
+  let cur = (await s.start('epl', 'easy', 10, rid())).game;
   await assert.rejects(s.resetDemoBalance(), { code: 'GAME_ACTIVE' });
-  while (!cur.over) cur = (await s.pick(cur.id, bestPick(cur))).game;
+  while (!cur.over) cur = (await s.pick(cur.id, bestPick(cur), rid())).game;
   const reset = await s.resetDemoBalance();
   assert.equal(reset.balance, 100);
 }

@@ -1,10 +1,10 @@
 import type { ComponentType } from 'react';
 
+import type { CoreInit, GameApi } from 'core/api/types';
 import type { LaunchParams } from 'core/app/launchParams';
 import type { QueueOptions } from 'core/app/loadQueue';
 
-/** Session fields every backend returns from init (see docs/09). */
-export type CoreInit = { balance: number; currency: string; stakes: number[] };
+export type { CoreInit };
 
 export type GameScreenProps<Api, Init> = { api: Api; init: Init; launch: LaunchParams };
 
@@ -35,7 +35,7 @@ export type RendererStartup = {
   awaitCriticalScene?: boolean;
 };
 
-export type GameDefinition<Api extends { init(): Promise<Init> }, Init extends CoreInit> = {
+export type GameDefinition<Api extends GameApi<Init>, Init extends CoreInit> = {
   id: string;
   title: string;
   /** 'pixi' games also supply `startup`; 'dom' games are plain React. */
@@ -52,6 +52,4 @@ export type GameDefinition<Api extends { init(): Promise<Init> }, Init extends C
 };
 
 /** Identity helper that keeps the game's own Api and Init types. */
-export const defineGame = <Api extends { init(): Promise<Init> }, Init extends CoreInit>(
-  def: GameDefinition<Api, Init>,
-) => def;
+export const defineGame = <Api extends GameApi<Init>, Init extends CoreInit>(def: GameDefinition<Api, Init>) => def;

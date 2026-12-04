@@ -99,7 +99,7 @@ export default defineGame({
   translations: gameConfig.translations, // docs/08-TRANSLATIONS.md
   fonts: gameFonts(assetConfig),
 __STARTUP__  preload: preloadAssets(assetConfig),
-  // MOCK: replace with the real backend client (docs/09-BACKEND-INTEGRATION.md, Q1).
+  // MOCK: select api/client.ts here after supplying the confirmed backend mapping (docs/09-BACKEND-INTEGRATION.md).
   createApi: (launch) => createMockServer({ currency: launch.currency ?? 'GBP', initError: mockInitError() }),
   loadScreen: () => import('../views/__PASCAL__Screen').then((m) => m.__PASCAL__Screen),
 });
@@ -197,11 +197,13 @@ export const { t, useT } = makeTranslator<typeof en>();
 `,
   'views/__PASCAL__Screen.tsx': `import './__ID__.css';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 __SOUND_IMPORT__
+import { actionKey, createActionRunner } from 'core/api/actions';
 import { canMove } from 'core/config/GameConfig';
 import type { GameScreenProps } from 'core/app/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
+import { useWallet } from 'core/hooks/useWallet';
 __SCENE_SCREEN_IMPORT__import { formatMoney } from 'core/services/money';
 import { GameHeader } from 'core/views/GameHeader';
 import { GameLayout } from 'core/views/GameLayout';
@@ -220,7 +222,8 @@ const ERROR_TEXT: Record<string, string> = {
 /** Placeholder screen: React owns UI, state and API calls. Replace with the real game. */
 export function __PASCAL__Screen({ api, init }: GameScreenProps<__PASCAL__Api, InitResponse>) {
   const { currency, stakes } = init;
-  const [balance, setBalance] = useState(init.balance);
+  const { balance, wallet } = useWallet(init); // every reply that carries the balance goes through wallet.apply
+  const actions = useMemo(() => createActionRunner(api), [api]); // duplicate taps share one request; retries reuse its id
   const [stake, setStake] = useState(stakes[0]);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<PlayResponse | null>(null);
@@ -240,8 +243,8 @@ __SOUND_HOOKS__
     setMessage(null);
     go('playing');
     try {
-      const r = await api.play(stake);
-      setBalance(r.balance);
+      const r = await actions.money(actionKey('play', stake), (requestId) => api.play(stake, requestId));
+      wallet.apply(r);
       setLast(r);
       go('result');
 __SOUND_PLAY__    } catch (e) {
@@ -283,17 +286,39 @@ __SOUND_BUTTON__        </>
 `,
   'api/types.ts': `// __TITLE__ backend contract: the mock implements it now, the real backend must match.
 // The client never decides outcomes, prices or balance.
-import type { SessionErrorCode } from '../../../core/services/apiError.ts';
+import type { BalanceReply, CoreErrorCode, CoreInit, GameApi } from '../../../core/api/types.ts';
 
-export type InitResponse = { balance: number; currency: string; stakes: number[] };
-export type PlayResponse = { won: boolean; payout: number; balance: number };
+/** Add the game's own init fields here; balance, currency and stakes come from CoreInit. */
+export type InitResponse = CoreInit;
+export type PlayResponse = BalanceReply & { won: boolean; payout: number };
 
-export type ApiErrorCode = SessionErrorCode | 'INSUFFICIENT_BALANCE' | 'INVALID_STAKE';
+export type ApiErrorCode = CoreErrorCode;
 export { ApiError } from '../../../core/services/apiError.ts';
 
-export interface __PASCAL__Api {
-  init(): Promise<InitResponse>;
-  play(stake: number): Promise<PlayResponse>;
+export interface __PASCAL__Api extends GameApi<InitResponse> {
+  /** Moves money: retries and repeats reuse the request id, so the stake is never taken twice. */
+  play(stake: number, requestId: string): Promise<PlayResponse>;
+}
+`,
+  'api/client.ts': `// Adapter template. Supply the confirmed backend mapping before selecting it in app/GameApp.ts.
+import { createHttpTransport, type HttpTransportConfig } from '../../../core/api/transport.ts';
+import type { InitResponse, PlayResponse, __PASCAL__Api } from './types.ts';
+
+export type __PASCAL__ClientConfig = HttpTransportConfig & {
+  /** Map each operation to the backend's URL, method and payload, including current session fields. */
+  encode: NonNullable<HttpTransportConfig['encode']>;
+  /** Enable only after the backend confirms that repeated request IDs cannot debit twice. */
+  requestDedupe?: boolean;
+};
+
+export function createClient({ requestDedupe = false, ...config }: __PASCAL__ClientConfig): __PASCAL__Api {
+  const transport = createHttpTransport(config);
+
+  return {
+    capabilities: { requestDedupe },
+    init: () => transport.send<InitResponse>({ op: 'init' }),
+    play: (stake, requestId) => transport.send<PlayResponse>({ op: 'play', payload: { stake }, requestId }),
+  };
 }
 `,
   'api/mockServer.ts': `// MOCK BACKEND for __TITLE__ until the real contract exists (docs/09-BACKEND-INTEGRATION.md, Q1).
@@ -301,7 +326,7 @@ export interface __PASCAL__Api {
 import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 import { mockTransport } from '../../../core/services/mockTransport.ts';
 import { roundMoney } from '../../../core/services/money.ts';
-import type { __PASCAL__Api } from './types.ts';
+import type { PlayResponse, __PASCAL__Api } from './types.ts';
 
 export const RTP = 0.96;
 export const WIN_PROBABILITY = 0.48;
@@ -317,22 +342,31 @@ export function createMockServer({
   initError = null,
 }: Options = {}): __PASCAL__Api {
   let balance = 1000;
+  let ledger = 0; // wallet version, sent as balanceSeq so the client can order overlapping replies
+  const applied = new Map<string, PlayResponse>(); // request ids already applied, with their first answer
   const { reply, fail } = mockTransport(latencyMs);
 
   return {
+    capabilities: { requestDedupe: true }, // a request id is applied once
+
     init() {
       if (initError) return fail(initError);
-      return reply({ balance, currency, stakes: STAKES });
+      return reply({ balance, balanceSeq: ledger, currency, stakes: STAKES });
     },
 
-    play(stake) {
+    play(stake, requestId) {
+      const earlier = applied.get(requestId);
+      if (earlier) return reply(earlier);
       if (!STAKES.includes(stake)) return fail('INVALID_STAKE');
       if (roundMoney(stake) > roundMoney(balance)) return fail('INSUFFICIENT_BALANCE');
       balance = roundMoney(balance - stake);
       const won = random() < WIN_PROBABILITY;
       const payout = won ? roundMoney(stake * PAYOUT_MULTIPLIER) : 0;
       balance = roundMoney(balance + payout);
-      return reply({ won, payout, balance });
+      ledger += 1;
+      const response = { won, payout, balance, balanceSeq: ledger };
+      applied.set(requestId, response);
+      return reply(response);
     },
   };
 }
@@ -347,7 +381,7 @@ const random = () => (seed = (seed * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32;
 
 // stakes are validated and the wallet is protected
 const api = createMockServer({ latencyMs: 0, random });
-await assert.rejects(api.play(3), { code: 'INVALID_STAKE' });
+await assert.rejects(api.play(3, 'bad-stake'), { code: 'INVALID_STAKE' });
 const start = (await api.init()).balance;
 assert.equal(start, 1000);
 
@@ -356,7 +390,7 @@ let staked = 0;
 let returned = 0;
 let balance = start;
 for (let i = 0; i < 5000; i++) {
-  const r = await api.play(STAKES[0]);
+  const r = await api.play(STAKES[0], 'play-' + i);
   staked += STAKES[0];
   returned += r.payout;
   balance = Math.round((balance - STAKES[0] + r.payout) * 100) / 100;
@@ -364,12 +398,19 @@ for (let i = 0; i < 5000; i++) {
   assert.equal(r.won, r.payout > 0);
 }
 const rtp = returned / staked;
+
+// a repeat of a request id (a retry after a lost answer) returns the first answer and does not take the stake again
+const replay = createMockServer({ latencyMs: 0, random });
+const first = await replay.play(STAKES[0], 'same-id');
+const again = await replay.play(STAKES[0], 'same-id');
+assert.deepEqual(again, first);
+assert.equal((await replay.init()).balance, first.balance, 'the stake was taken once');
 assert.ok(rtp > RTP - 0.08 && rtp < RTP + 0.08, \`simulated RTP \${rtp}\`);
 
 // an empty wallet rejects play
 const poor = createMockServer({ latencyMs: 0, random: () => 0.99 });
-for (let i = 0; i < 100; i++) await poor.play(20).catch(() => undefined);
-await assert.rejects(poor.play(20), { code: 'INSUFFICIENT_BALANCE' });
+for (let i = 0; i < 100; i++) await poor.play(20, 'poor-' + i).catch(() => undefined);
+await assert.rejects(poor.play(20, 'poor-last'), { code: 'INSUFFICIENT_BALANCE' });
 
 // a failing init is reported with its code
 await assert.rejects(createMockServer({ latencyMs: 0, initError: 'MAINTENANCE' }).init(), { code: 'MAINTENANCE' });

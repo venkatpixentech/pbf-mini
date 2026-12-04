@@ -78,6 +78,7 @@ export function createMockServer({
   nextRoundDelayMs = NEXT_ROUND_DELAY_MS,
 }: Options = {}): HigherLowerApi {
   let balance = START_BALANCE;
+  let ledger = 0; // wallet version, sent as balanceSeq so the client can order overlapping replies
   let roundNo = 0;
   let round: RoundInfo;
   let pick: MarketId | null = null;
@@ -118,10 +119,12 @@ export function createMockServer({
   };
 
   return {
+    capabilities: { requestDedupe: true }, // a request id is applied once (`once`)
+
     init() {
       if (initError) return fail(initError);
       openRound(draw(), clock.now());
-      return reply({ balance, currency, stakes: STAKES, round: snapshot() });
+      return reply({ balance, balanceSeq: ledger, currency, stakes: STAKES, round: snapshot() });
     },
 
     pick(roundId, market, stake, requestId) {
@@ -134,10 +137,11 @@ export function createMockServer({
           if (!STAKES.includes(stake)) return fail('INVALID_STAKE');
           if (roundMoney(stake) > roundMoney(balance)) return fail('INSUFFICIENT_BALANCE');
           balance = roundMoney(balance - stake);
+          ledger += 1;
           run = withCash({ stake, value: stake, streak: 0, bonusPct: 0, cashValue: 0 });
         }
         pick = market;
-        return reply(remember(requestId, { serverTime: clock.now(), balance, run, pick: market }));
+        return reply(remember(requestId, { serverTime: clock.now(), balance, balanceSeq: ledger, run, pick: market }));
       });
     },
 
@@ -161,7 +165,15 @@ export function createMockServer({
         }
       }
       openRound(next, closedRound.timing.closesAt + nextRoundDelayMs);
-      const response: ResultResponse = { serverTime: clock.now(), next, outcome, run, balance, round: snapshot() };
+      const response: ResultResponse = {
+        serverTime: clock.now(),
+        next,
+        outcome,
+        run,
+        balance,
+        balanceSeq: ledger,
+        round: snapshot(),
+      };
       lastResult = { roundId, response };
       return reply(response);
     },
@@ -172,9 +184,10 @@ export function createMockServer({
         if (!run || run.streak < 1) return fail('NO_RUN');
         const amount = run.cashValue;
         balance = roundMoney(balance + amount);
+        ledger += 1;
         run = null;
         pick = null;
-        return reply(remember(requestId, { serverTime: clock.now(), amount, balance }));
+        return reply(remember(requestId, { serverTime: clock.now(), amount, balance, balanceSeq: ledger }));
       });
     },
   };

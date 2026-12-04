@@ -1,6 +1,7 @@
-import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 // Acca Crash backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
 // The server owns the round timeline, crash point, boosts, cash-outs and balance; the client only displays and polls.
+import type { LiveRoundApi } from '../../../core/api/flows.ts';
+import type { BalanceReply, CoreErrorCode } from '../../../core/api/types.ts';
 
 export type Tier = 'gold' | 'silver' | 'bronze';
 export type Panel = 0 | 1;
@@ -37,18 +38,17 @@ export type RoundTiming = { serverTime: number; opensAt: number; closesAt: numbe
 
 export type RoundInfo = { id: string; cards: ScorerCard[]; timing: RoundTiming };
 
-export type InitResponse = {
-  balance: number;
+export type InitResponse = BalanceReply & {
   currency: string;
   stakes: number[];
   autoOptions: number[];
   round: RoundInfo;
   history: number[];
 };
-export type BetResponse = { serverTime: number; balance: number; bets: Bet[] };
+export type BetResponse = BalanceReply & { serverTime: number; bets: Bet[] };
 /** Shared round vocabulary (core/models/roundTracker); completed means crashed. */
 export type StatusPhase = 'bettingOpen' | 'running' | 'completed';
-export type StatusResponse = {
+export type StatusResponse = BalanceReply & {
   roundId: string;
   phase: StatusPhase;
   /** Lets the client drop delayed or duplicate snapshots. */
@@ -62,26 +62,26 @@ export type StatusResponse = {
   crashPoint: number | null; // revealed only after the crash
   goals: GoalEvent[];
   bets: Bet[];
-  balance: number;
 };
 export type NextRoundResponse = { serverTime: number; round: RoundInfo; history: number[] };
 
 export type ApiErrorCode =
-  | SessionErrorCode
+  | CoreErrorCode
   | 'ROUND_CLOSED'
   | 'ROUND_NOT_OPEN'
   | 'ROUND_NOT_STARTED'
   | 'ROUND_NOT_READY'
-  | 'INSUFFICIENT_BALANCE'
-  | 'INVALID_STAKE'
   | 'INVALID_AUTO'
   | 'NO_BET'
   | 'BET_EXISTS';
 
 export { ApiError } from '../../../core/services/apiError.ts';
 
-export interface AccaCrashApi {
-  init(): Promise<InitResponse>;
+/**
+ * Live-round contract (core/api/flows.ts): `status` is polled (or pushed through `subscribe`) and `next` opens the next
+ * round. Bets, cancels and cash-outs are Acca Crash's own, one per panel.
+ */
+export interface AccaCrashApi extends LiveRoundApi<InitResponse, StatusResponse, NextRoundResponse> {
   /** One bet per panel per round. Retries reuse `requestId`, so the server never takes the stake twice. */
   placeBet(
     roundId: string,

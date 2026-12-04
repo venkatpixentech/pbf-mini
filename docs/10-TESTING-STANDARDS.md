@@ -26,6 +26,12 @@ aliased `core/...` modules. Each is listed in the `check` script in `package.jso
 | `tests/checks/core/services/services.check.ts` | Money rounding and comparison, `RoundEngine` phases | `ok` |
 | `tests/checks/core/app/loadQueue.check.ts` | Bounded concurrency, de-duplication, progress, retry, timeout, failure, abort | `ok` |
 | `tests/checks/pixi/config/viewConfig.check.ts` | View config validators | `ok` |
+| `tests/checks/core/api/balance.check.ts` | Balance ordering by wallet version and server time, stale Acca Crash status after an auto cash-out or cash-out | `ok` |
+| `tests/checks/core/api/transport.check.ts` | HTTP transport, endpoint paths, credentials, cancellation, timeouts, decoder error propagation and typed failures | `ok` |
+| `tests/checks/core/api/actions.check.ts` | Duplicate taps, scoped keys, one request id per action, retries only with dedupe, replays after a lost response on all three mocks | `ok` |
+| `tests/checks/core/api/liveFeed.check.ts` | Polling and push sources for live rounds | `ok` |
+| `tests/checks/games/higherlower/api/client.check.ts` | Client operation mapping, session credentials, request ids, response decoding and failures | `ok` |
+| `tests/checks/core/api/startup.check.ts` | Typed init and startup errors for all three games, transport failures at boot | `ok` |
 | `tests/checks/games/higherlower/api/mockServer.check.ts` | Stakes, settle, cash out, errors, simulated RTP | single-pick RTP 0.9518 over 20000 rounds |
 | `tests/checks/games/accacrash/api/mockServer.check.ts` | Bets, cash out, crash distribution, boosts | P(M>=2) 0.480, simulated RTP 0.9419, 1029/2000 runs boosted |
 | `tests/checks/games/lastmanstanding/api/mockServer.check.ts` | Stake, fixtures, picks, cash out, loss, ladder | round-1 return 0.9456 over 6000 games |

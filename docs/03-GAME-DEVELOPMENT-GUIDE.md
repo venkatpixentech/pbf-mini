@@ -58,11 +58,13 @@ public/assets/<id>/         the game's own art (shared art lives in public/asset
 
 ### 1. Define the contract first (`api/types.ts`)
 
-`InitResponse` must extend the core subset `{ balance, currency, stakes }`. Add the game's own fields, an `Api` interface with `init()` plus one method per backend call, and a typed error code union that reuses `SessionErrorCode` and `ApiError` from `core/services/apiError`.
+`InitResponse` must extend `CoreInit` (`core/api/types`: `balance`, `currency`, `stakes`, optional `balanceSeq`). Add the game's own fields and an `Api` interface that extends `GameApi<InitResponse>` or, better, the family contract that fits (`StepSessionApi`, `StartedStepSessionApi`, `LiveRoundApi`, `InstantApi`, `DrawApi` in `core/api/flows`), plus one method per game-specific call. Every call that moves money takes a `requestId: string` as its last argument. Reply types are `BalanceReply & { ... }`. The error union starts from `CoreErrorCode` and reuses `ApiError`.
 
 ### 2. Build the mock backend (`api/mockServer.ts`)
 
-Use `mockTransport(latencyMs)` for `reply` and `fail`, and `roundMoney` from `core/services/money` for every money calculation. Accept `{ latencyMs, random, currency, initError }` options so tests can seed it. The server owns the wallet and every outcome. Support `?mockInitError=MAINTENANCE|SESSION_EXPIRED|SESSION_INVALID` through `mockInitError()` in `index.ts`.
+Use `mockTransport(latencyMs)` for `reply` and `fail`, and `roundMoney` from `core/services/money` for every money calculation. Accept `{ latencyMs, random, currency, initError }` options so tests can seed it. The server owns the wallet and every outcome. Apply each request id once and answer a repeat with the first answer, bump a wallet version on every balance change and send it as `balanceSeq`, and declare `capabilities: { requestDedupe: true }`. Support `?mockInitError=MAINTENANCE|SESSION_EXPIRED|SESSION_INVALID` through `mockInitError()` in `index.ts`.
+
+In the screen, take the balance from `useWallet(init)` and pass every reply that carries it to `wallet.apply(reply)`. Wrap each money-moving call in `createActionRunner(api).money(actionKey(...), (requestId) => api.call(..., requestId))`, with the round, panel and payload in the key. Details and rules: [09-BACKEND-INTEGRATION.md](09-BACKEND-INTEGRATION.md).
 
 ### 3. Write the self-check (`tests/checks/games/<id>/api/mockServer.check.ts`)
 

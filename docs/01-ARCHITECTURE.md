@@ -37,7 +37,7 @@ Details: loading lifecycle in doc 05, layout in doc 06, scenes in doc 04, backen
 ## Folder map
 
 ```
-pbf-game-framework/
+mini-games-framework/
   index.html                 inline loader, title placeholder, empty favicon
   vite.config.ts             GAME_ID + @game alias, game-assets copy, asset versions, startup-hints
   package.json               scripts and the self-check list
@@ -54,8 +54,9 @@ pbf-game-framework/
       app/                   GameBoot, defineGame (the game contract, PreloadAsset, RendererStartup), launchParams, startup marks, loadQueue (+ check), assetUrl, fonts
       config/                GameConfig (shared config types and helpers, + check)
       views/                 AppShell, GameLayout, GameHeader, layoutScroll; components/StakeChips
+      api/                   backend layer, no React or Pixi (doc 09): GameApi and CoreInit, HTTP transport, balance store, action runner (request ids, retries), family contracts, live feed (+ api checks)
       models/                RoundEngine, roundTracker, actionGuard, serverClock, mockClock (+ round.check): renderer-independent round state
-      hooks/                 useRoundEngine (phase sequence), useApiMessage (error code to copy), useServerClock
+      hooks/                 useRoundEngine (phase sequence), useApiMessage (error code to copy), useServerClock, useWallet (balance store)
       services/              apiError, money, mockTransport (MOCK), services.check
       audio/, host/, translations/   one folder per capability
       utils/                 LoggerService

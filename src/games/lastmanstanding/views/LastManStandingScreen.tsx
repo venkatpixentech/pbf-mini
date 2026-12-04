@@ -1,10 +1,12 @@
 import './lastmanstanding.css';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
+import { actionKey, createActionRunner } from 'core/api/actions';
 import { canMove } from 'core/config/GameConfig';
 import type { GameScreenProps } from 'core/app/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
+import { useWallet } from 'core/hooks/useWallet';
 import { GameHeader } from 'core/views/GameHeader';
 import { resetLayoutScroll } from 'core/views/layoutScroll';
 
@@ -37,7 +39,9 @@ type View =
 /** Last Man Standing: pick one winner per game week, each team once, climb the prize ladder. */
 export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStandingApi, InitResponse>) {
   const { currency, stakes, leagues, modes } = init;
-  const [balance, setBalance] = useState(init.balance);
+  const { balance, wallet } = useWallet(init);
+  // duplicate-tap protection and request ids for the calls that move money (core/api/actions)
+  const actions = useMemo(() => createActionRunner(api), [api]);
   const [game, setGame] = useState<Game | null>(null);
   const [view, setView] = useState<View>({ name: 'setup' });
   const go = (next: View) => {
@@ -73,8 +77,10 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
 
   const start = () =>
     run(async () => {
-      const r = await api.start(league, mode, stake);
-      setBalance(r.balance);
+      const r = await actions.money(actionKey('start', league, mode, stake), (id) =>
+        api.start(league, mode, stake, id),
+      );
+      wallet.apply(r);
       setGame(r.game);
       go({ name: 'play' });
     });
@@ -82,8 +88,8 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
   const play = (code: string) =>
     run(async () => {
       if (!game) return;
-      const r = await api.pick(game.id, code);
-      setBalance(r.balance);
+      const r = await actions.money(actionKey('pick', game.id, code), (id) => api.pick(game.id, code, id));
+      wallet.apply(r);
       setGame(r.game);
       go({ name: 'match', res: r });
     });
@@ -91,16 +97,15 @@ export function LastManStandingScreen({ api, init }: GameScreenProps<LastManStan
   const cashOut = () =>
     run(async () => {
       if (!game) return;
-      const r = await api.cashOut(game.id);
-      setBalance(r.balance);
+      const r = await actions.money(actionKey('cashOut', game.id), (id) => api.cashOut(game.id, id));
+      wallet.apply(r);
       setGame(r.game);
       go({ name: 'banked', res: r });
     });
 
   const resetBalance = () =>
     run(async () => {
-      const r = await api.resetDemoBalance();
-      setBalance(r.balance);
+      wallet.apply(await api.resetDemoBalance());
     });
 
   const newGame = () => {

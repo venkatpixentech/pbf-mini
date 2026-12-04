@@ -16,6 +16,7 @@
 // 14. the boot never imports core/audio or core/host statically
 // 15. src/core/host never posts a message to "*"
 // 16. every game has the five config files; app/GameApp.ts registers id, title, renderer from gameConfig
+// 17. src/core/api imports no React or UI code (plain TypeScript, checked in Node)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -254,6 +255,12 @@ for (const f of walk(resolve('src/core/app')).filter((x) => /\.(ts|tsx)$/.test(x
 for (const f of walk(resolve('src/core/host')).filter((x) => /\.(ts|tsx)$/.test(x) && !x.endsWith('.check.ts')))
   if (/postMessage\s*\([^)]*['"]\*['"]/.test(stripComments(text(f))))
     problems.push(`${rel(f)}: posts a message to "*"; address the host origin`);
+
+// 17. the backend layer is plain TypeScript: no React, no React-side core code (rule 10 already keeps Pixi out)
+for (const f of walk(resolve('src/core/api')).filter((x) => /\.(ts|tsx)$/.test(x)))
+  for (const spec of importsOf(f))
+    if (/^react(-dom)?(\/|$)/.test(spec) || /^core\/(hooks|views)\//.test(spec) || /(^|\/)(hooks|views)\//.test(spec))
+      problems.push(`${rel(f)}: imports "${spec}"; src/core/api must not depend on React or UI code`);
 
 // @game is the running game's entry, wired up only by the app shell
 for (const f of walk(resolve('src')).filter((x) => /\.(ts|tsx)$/.test(x)))

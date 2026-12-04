@@ -1,6 +1,7 @@
 // Last Man Standing backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
 // The server owns fixtures, results, prizes and balance; odds are sent only as display data.
-import type { SessionErrorCode } from '../../../core/services/apiError.ts';
+import type { CashOutReply, StartedStepSessionApi } from '../../../core/api/flows.ts';
+import type { BalanceReply, CoreErrorCode } from '../../../core/api/types.ts';
 
 export type Team = { code: string; name: string; ovr: number; att: number; def: number; cre: number };
 export type LeagueInfo = { id: string; name: string };
@@ -45,16 +46,14 @@ export type Game = {
   over: boolean;
 };
 
-export type InitResponse = {
-  balance: number;
+export type InitResponse = BalanceReply & {
   currency: string;
   stakes: number[];
   leagues: LeagueInfo[];
   modes: ModeInfo[];
 };
-export type StartResponse = { balance: number; game: Game };
-export type PickResponse = {
-  balance: number;
+export type StartResponse = BalanceReply & { game: Game };
+export type PickResponse = BalanceReply & {
   game: Game;
   mine: string;
   won: boolean;
@@ -63,12 +62,10 @@ export type PickResponse = {
   /** Prize paid now (only for winning the final round), otherwise 0. */
   payout: number;
 };
-export type CashOutResponse = { balance: number; game: Game; amount: number };
+export type CashOutResponse = CashOutReply & { game: Game };
 
 export type ApiErrorCode =
-  | SessionErrorCode
-  | 'INSUFFICIENT_BALANCE'
-  | 'INVALID_STAKE'
+  | CoreErrorCode
   | 'INVALID_LEAGUE'
   | 'INVALID_MODE'
   | 'GAME_ACTIVE'
@@ -79,13 +76,26 @@ export type ApiErrorCode =
   | 'CANNOT_CASH_OUT';
 export { ApiError } from '../../../core/services/apiError.ts';
 
-export interface LastManStandingApi {
-  init(): Promise<InitResponse>;
+/**
+ * Step-session contract (core/api/flows.ts) with an explicit `start`: the stake is taken at start, each `pick` is a
+ * step and `cashOut` banks the ladder. Every money-moving call carries a request id, so a repeat after a lost
+ * response returns the first answer instead of failing (GAME_ACTIVE, TEAM_USED, GAME_OVER) or acting twice.
+ */
+export interface LastManStandingApi extends StartedStepSessionApi<
+  InitResponse,
+  [league: string, mode: string, stake: number],
+  StartResponse,
+  'pick',
+  [gameId: string, code: string],
+  PickResponse,
+  [gameId: string],
+  CashOutResponse
+> {
   /** Takes the stake and deals a fixture list. Fails with GAME_ACTIVE while a game is still running. */
-  start(league: string, mode: string, stake: number): Promise<StartResponse>;
+  start(league: string, mode: string, stake: number, requestId: string): Promise<StartResponse>;
   /** Back one team for the current game week; the server plays the whole week and settles the pick. */
-  pick(gameId: string, code: string): Promise<PickResponse>;
-  cashOut(gameId: string): Promise<CashOutResponse>;
+  pick(gameId: string, code: string, requestId: string): Promise<PickResponse>;
+  cashOut(gameId: string, requestId: string): Promise<CashOutResponse>;
   /** MOCK ONLY: demo wallet top-up; a real backend does not offer this. */
-  resetDemoBalance(): Promise<{ balance: number }>;
+  resetDemoBalance(): Promise<BalanceReply>;
 }

@@ -54,6 +54,7 @@ for (const v of variants) {
     'index.ts': true,
     'app/GameApp.ts': true,
     'api/mockServer.ts': true,
+    'api/client.ts': true,
     'pixi/config/PixiGameConfig.ts': v.pixi,
     'config/GameConfig.ts': true,
     'config/AssetConfig.ts': true,

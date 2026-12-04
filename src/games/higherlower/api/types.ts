@@ -1,6 +1,7 @@
-import type { SessionErrorCode } from '../../../core/services/apiError.ts';
 // Higher or Lower backend contract; the mock implements it today (docs/09-BACKEND-INTEGRATION.md).
 // The server owns outcomes, prices and the round timeline; the client never decides them.
+import type { CashOutReply, StepSessionApi } from '../../../core/api/flows.ts';
+import type { BalanceReply, CoreErrorCode } from '../../../core/api/types.ts';
 import type { Card } from '../models/Card.ts';
 
 export type { Card };
@@ -20,34 +21,33 @@ export type Run = { stake: number; value: number; streak: number; bonusPct: numb
 
 export type Outcome = 'won' | 'lost' | 'no-pick';
 
-export type InitResponse = { balance: number; currency: string; stakes: number[]; round: RoundInfo };
-export type PickResponse = { serverTime: number; balance: number; run: Run; pick: MarketId };
+export type InitResponse = BalanceReply & { currency: string; stakes: number[]; round: RoundInfo };
+export type PickResponse = BalanceReply & { serverTime: number; run: Run; pick: MarketId };
 /** Settled once on the server; asking again returns the same answer. */
-export type ResultResponse = {
+export type ResultResponse = BalanceReply & {
   serverTime: number;
   next: Card;
   outcome: Outcome;
   run: Run | null;
-  balance: number;
   /** The next round; it may open later than now (`timing.opensAt`). */
   round: RoundInfo;
 };
-export type CashOutResponse = { serverTime: number; amount: number; balance: number };
+export type CashOutResponse = CashOutReply & { serverTime: number };
 
 export type ApiErrorCode =
-  | SessionErrorCode
-  | 'ROUND_CLOSED'
-  | 'ROUND_NOT_OPEN'
-  | 'ROUND_NOT_CLOSED'
-  | 'INSUFFICIENT_BALANCE'
-  | 'MARKET_UNAVAILABLE'
-  | 'INVALID_STAKE'
-  | 'NO_RUN';
+  CoreErrorCode | 'ROUND_CLOSED' | 'ROUND_NOT_OPEN' | 'ROUND_NOT_CLOSED' | 'MARKET_UNAVAILABLE' | 'NO_RUN';
 
 export { ApiError } from '../../../core/services/apiError.ts';
 
-export interface HigherLowerApi {
-  init(): Promise<InitResponse>;
+/** Step-session contract (core/api/flows.ts): `pick` is the step, and the first pick of a run takes its stake. */
+export interface HigherLowerApi extends StepSessionApi<
+  InitResponse,
+  'pick',
+  [roundId: string, market: MarketId, stake: number],
+  PickResponse,
+  [],
+  CashOutResponse
+> {
   /** `stake` applies only with no active run. Retries reuse `requestId` so the stake is never taken twice. */
   pick(roundId: string, market: MarketId, stake: number, requestId: string): Promise<PickResponse>;
   /** Idempotent; fails with ROUND_NOT_CLOSED if asked before the server closed the round. */

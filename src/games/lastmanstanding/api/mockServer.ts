@@ -66,6 +66,8 @@ export function createMockServer({
   initError = null,
 }: Options = {}): LastManStandingApi {
   let balance = startBalance;
+  let ledger = 0; // wallet version, sent as balanceSeq so the client can order overlapping replies
+  const applied = new Map<string, unknown>(); // request ids already applied, with their first answer
   const { reply, fail } = mockTransport(latencyMs);
 
   type Active = Game & { raw: RawTeam[] };
@@ -151,100 +153,120 @@ export function createMockServer({
     return { home: f.home, away: f.away, outcome, homeGoals: hs, awayGoals: as, goals, chances };
   }
 
+  /** A request id is applied once; a repeat gets the original response. */
+  const once = <T>(requestId: string, make: () => Promise<T>): Promise<T> =>
+    applied.has(requestId) ? Promise.resolve(applied.get(requestId) as T) : make();
+  const remember = <T>(requestId: string, value: T): T => {
+    applied.set(requestId, value);
+    return value;
+  };
+
   const prize = (g: Active, wins: number) => (wins <= 0 ? 0 : roundMoney(g.stake * g.ladder[wins - 1]));
 
+  function startGame(league: string, mode: string, stake: number, requestId: string) {
+    if (active && !active.over) return fail('GAME_ACTIVE');
+    const L = LMS_DATA.leagues[league];
+    if (!L) return fail('INVALID_LEAGUE');
+    const M = LMS_DATA.modes[mode];
+    if (!M) return fail('INVALID_MODE');
+    if (!STAKES.includes(stake)) return fail('INVALID_STAKE');
+    if (roundMoney(stake) > roundMoney(balance)) return fail('INSUFFICIENT_BALANCE');
+    balance = roundMoney(balance - stake);
+    ledger += 1;
+    const li = Math.floor(random() * M.pool.length);
+    const teams = L.teams.map(toTeam);
+    const byCode = new Map(teams.map((t) => [t.code, t]));
+    const order = M.pool[li].map((i) => teams[i].code);
+    const schedule = buildSchedule(order).map((week) =>
+      week.map(([home, away]): Fixture => ({ home, away, probs: matchProbs(byCode.get(home)!, byCode.get(away)!) })),
+    );
+    active = {
+      id: `lms-${++seq}`,
+      league,
+      mode,
+      stake,
+      teams,
+      schedule,
+      ladder: M.ladders[li],
+      best: M.best[li],
+      gap: M.gap[league][li],
+      gw: 0,
+      wins: 0,
+      used: [],
+      history: [],
+      over: false,
+      raw: L.teams,
+    };
+    return reply(remember(requestId, { balance, balanceSeq: ledger, game: snapshot(active) }));
+  }
+
+  function pickTeam(gameId: string, code: string, requestId: string) {
+    const g = active;
+    if (!g || g.id !== gameId) return fail('NO_GAME');
+    if (g.over) return fail('GAME_OVER');
+    if (!g.teams.some((t) => t.code === code)) return fail('UNKNOWN_TEAM');
+    if (g.used.includes(code)) return fail('TEAM_USED');
+    const results = g.schedule[g.gw].map((f) => playMatch(g, f));
+    const mine = results.find((r) => r.home === code || r.away === code)!;
+    const isHome = mine.home === code;
+    const won = (isHome && mine.outcome === 'H') || (!isHome && mine.outcome === 'A');
+    const opp = isHome ? mine.away : mine.home;
+    g.used.push(code);
+    g.history.unshift({
+      gw: g.gw + 1,
+      code,
+      score: `${isHome ? mine.homeGoals : mine.awayGoals}-${isHome ? mine.awayGoals : mine.homeGoals} ${isHome ? 'v' : 'at'} ${opp}`,
+      won,
+      outcome: mine.outcome,
+    });
+    let payout = 0;
+    if (won) {
+      g.wins += 1;
+      g.gw += 1;
+      if (g.wins >= ROUNDS) {
+        g.over = true;
+        payout = prize(g, g.wins);
+        balance = roundMoney(balance + payout);
+        ledger += 1;
+      }
+    } else {
+      g.over = true;
+    }
+    return reply(
+      remember(requestId, { balance, balanceSeq: ledger, game: snapshot(g), mine: code, won, results, payout }),
+    );
+  }
+
+  function bankGame(gameId: string, requestId: string) {
+    const g = active;
+    if (!g || g.id !== gameId) return fail('NO_GAME');
+    if (g.over) return fail('GAME_OVER');
+    if (g.wins < 1) return fail('CANNOT_CASH_OUT');
+    const amount = prize(g, g.wins);
+    balance = roundMoney(balance + amount);
+    ledger += 1;
+    g.over = true;
+    return reply(remember(requestId, { balance, balanceSeq: ledger, game: snapshot(g), amount }));
+  }
+
   return {
+    capabilities: { requestDedupe: true }, // a request id is applied once (`once`)
+
     init() {
       if (initError) return fail(initError);
       const leagues = Object.entries(LMS_DATA.leagues).map(([id, l]) => ({ id, name: l.name }));
-      return reply({ balance, currency, stakes: STAKES, leagues, modes: MODES });
+      return reply({ balance, balanceSeq: ledger, currency, stakes: STAKES, leagues, modes: MODES });
     },
 
-    start(league, mode, stake) {
-      if (active && !active.over) return fail('GAME_ACTIVE');
-      const L = LMS_DATA.leagues[league];
-      if (!L) return fail('INVALID_LEAGUE');
-      const M = LMS_DATA.modes[mode];
-      if (!M) return fail('INVALID_MODE');
-      if (!STAKES.includes(stake)) return fail('INVALID_STAKE');
-      if (roundMoney(stake) > roundMoney(balance)) return fail('INSUFFICIENT_BALANCE');
-      balance = roundMoney(balance - stake);
-      const li = Math.floor(random() * M.pool.length);
-      const teams = L.teams.map(toTeam);
-      const byCode = new Map(teams.map((t) => [t.code, t]));
-      const order = M.pool[li].map((i) => teams[i].code);
-      const schedule = buildSchedule(order).map((week) =>
-        week.map(([home, away]): Fixture => ({ home, away, probs: matchProbs(byCode.get(home)!, byCode.get(away)!) })),
-      );
-      active = {
-        id: `lms-${++seq}`,
-        league,
-        mode,
-        stake,
-        teams,
-        schedule,
-        ladder: M.ladders[li],
-        best: M.best[li],
-        gap: M.gap[league][li],
-        gw: 0,
-        wins: 0,
-        used: [],
-        history: [],
-        over: false,
-        raw: L.teams,
-      };
-      return reply({ balance, game: snapshot(active) });
-    },
-
-    pick(gameId, code) {
-      const g = active;
-      if (!g || g.id !== gameId) return fail('NO_GAME');
-      if (g.over) return fail('GAME_OVER');
-      if (!g.teams.some((t) => t.code === code)) return fail('UNKNOWN_TEAM');
-      if (g.used.includes(code)) return fail('TEAM_USED');
-      const results = g.schedule[g.gw].map((f) => playMatch(g, f));
-      const mine = results.find((r) => r.home === code || r.away === code)!;
-      const isHome = mine.home === code;
-      const won = (isHome && mine.outcome === 'H') || (!isHome && mine.outcome === 'A');
-      const opp = isHome ? mine.away : mine.home;
-      g.used.push(code);
-      g.history.unshift({
-        gw: g.gw + 1,
-        code,
-        score: `${isHome ? mine.homeGoals : mine.awayGoals}-${isHome ? mine.awayGoals : mine.homeGoals} ${isHome ? 'v' : 'at'} ${opp}`,
-        won,
-        outcome: mine.outcome,
-      });
-      let payout = 0;
-      if (won) {
-        g.wins += 1;
-        g.gw += 1;
-        if (g.wins >= ROUNDS) {
-          g.over = true;
-          payout = prize(g, g.wins);
-          balance = roundMoney(balance + payout);
-        }
-      } else {
-        g.over = true;
-      }
-      return reply({ balance, game: snapshot(g), mine: code, won, results, payout });
-    },
+    start: (league, mode, stake, requestId) => once(requestId, () => startGame(league, mode, stake, requestId)),
+    pick: (gameId, code, requestId) => once(requestId, () => pickTeam(gameId, code, requestId)),
+    cashOut: (gameId, requestId) => once(requestId, () => bankGame(gameId, requestId)),
 
     resetDemoBalance() {
       if (active && !active.over) return fail('GAME_ACTIVE');
       balance = startBalance;
-      return reply({ balance });
-    },
-
-    cashOut(gameId) {
-      const g = active;
-      if (!g || g.id !== gameId) return fail('NO_GAME');
-      if (g.over) return fail('GAME_OVER');
-      if (g.wins < 1) return fail('CANNOT_CASH_OUT');
-      const amount = prize(g, g.wins);
-      balance = roundMoney(balance + amount);
-      g.over = true;
-      return reply({ balance, game: snapshot(g), amount });
+      ledger += 1;
+      return reply({ balance, balanceSeq: ledger });
     },
   };
 }

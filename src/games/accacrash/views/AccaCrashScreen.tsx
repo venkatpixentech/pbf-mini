@@ -2,24 +2,27 @@ import './accaCrash.css';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { actionKey, createActionRunner } from 'core/api/actions';
+import { ApiError } from 'core/api/errors';
+import { liveRoundSource } from 'core/api/liveFeed';
 import { assetUrl } from 'core/app/assetUrl';
 import { assetSrc, roundPhases } from 'core/config/GameConfig';
 import type { GameScreenProps } from 'core/app/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
+import { useWallet } from 'core/hooks/useWallet';
 import { useRoundEngine } from 'core/hooks/useRoundEngine';
 import { useStageStatus } from 'pixi/hooks/useStageStatus';
 import { CanvasFrame } from 'pixi/stage/CanvasFrame';
 import { PixiStage } from 'pixi/stage/PixiStage';
-import { createActionGuard, retryWithSameKey } from 'core/models/actionGuard';
 import { useAtServerTime, useCountdown } from 'core/hooks/useServerClock';
 import { createServerClock, timed } from 'core/models/serverClock';
-import { ApiError } from 'core/services/apiError';
 import { formatMoney } from 'core/services/money';
 import { GameHeader } from 'core/views/GameHeader';
 import { GameLayout } from 'core/views/GameLayout';
 import { StakeChips } from 'core/views/components/StakeChips';
 
 import type { AccaCrashApi, Bet, GoalEvent, InitResponse, Panel, StatusResponse } from '../api/types';
+import { type AccaKey, useT } from '../translations';
 import { assetConfig, flagAlias } from '../config/AssetConfig';
 import { statesConfig } from '../config/StatesConfig';
 import { uiConfig } from '../config/UIConfig';
@@ -28,27 +31,25 @@ import { CrashCurveScene } from '../pixi/views/CrashCurveScene';
 
 // The phases of config/StatesConfig.ts (the server owns the round; these only follow it).
 const PHASES = roundPhases(statesConfig);
-const isNetworkError = (e: unknown) => !(e instanceof ApiError);
 const POLL_MS = uiConfig.timing.pollMs;
 const PANELS: Panel[] = [0, 1];
 const createScene = () => new CrashCurveScene();
 
-const ERROR_TEXT: Record<string, string> = {
-  ROUND_CLOSED: 'Betting is closed for this round.',
-  ROUND_NOT_OPEN: 'Betting has not opened yet.',
-  ROUND_NOT_STARTED: 'The round has not started yet.',
-  ROUND_NOT_READY: 'The next round is not ready yet.',
-  INSUFFICIENT_BALANCE: 'Not enough balance for that stake.',
-  INVALID_STAKE: 'That stake is not allowed.',
-  INVALID_AUTO: 'That auto cash-out is not allowed.',
-  NO_BET: 'No active bet on this panel.',
-  BET_EXISTS: 'This panel already has a bet.',
+// backend error code -> translation key (INSUFFICIENT_BALANCE and INVALID_STAKE come from the shared core keys)
+const ERROR_TEXT: Record<string, AccaKey> = {
+  ROUND_CLOSED: 'errorRoundClosed',
+  ROUND_NOT_OPEN: 'errorRoundNotOpen',
+  ROUND_NOT_STARTED: 'errorRoundNotStarted',
+  ROUND_NOT_READY: 'errorRoundNotReady',
+  INVALID_AUTO: 'errorInvalidAuto',
+  NO_BET: 'errorNoBet',
+  BET_EXISTS: 'errorBetExists',
 };
 
 /** Acca Crash: React owns UI, state and API calls; Pixi only renders the curve. Booted by the core. */
 export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, InitResponse>) {
   const { currency, stakes, autoOptions } = init;
-  const [balance, setBalance] = useState(init.balance);
+  const { balance, wallet } = useWallet(init);
   const [round, setRound] = useState(init.round);
   const [history, setHistory] = useState(init.history);
   const [panelStake, setPanelStake] = useState<[number, number]>([stakes[0], stakes[0]]);
@@ -63,15 +64,18 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   });
   const [goals, setGoals] = useState<GoalEvent[]>([]);
   const [flash, setFlash] = useState<{ id: number; scorer: string; boost: number } | null>(null);
-  const [busy, setBusy] = useState(false);
+  // one request at a time per panel: the two panels are independent
+  const [busy, setBusy] = useState<[boolean, boolean]>([false, false]);
+  const setPanelBusy = (p: Panel, value: boolean) => setBusy((v) => (p === 0 ? [value, v[1]] : [v[0], value]));
   const { message, setMessage, fail } = useApiMessage(ERROR_TEXT);
   // Splash shown every load, matching the prototype (componentDidMount always sets splash: true).
   const [splash, setSplash] = useState<boolean>(uiConfig.sections.intro);
   const stageRef = useRef<HTMLDivElement>(null);
   const crashShown = useRef(false);
-  const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopFeed = useRef<(() => void) | null>(null);
   const goalsSeen = useRef(0);
   const money = (n: number) => formatMoney(n, currency);
+  const t = useT();
   // pbfShake from the prototype, played with the Web Animations API so the Pixi stage is not remounted
   const shake = (ms: number) =>
     stageRef.current?.animate(
@@ -79,8 +83,8 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
       { duration: ms, easing: 'cubic-bezier(0.2, 0.6, 0.2, 1)' },
     );
   const stopPolling = () => {
-    if (poll.current) clearInterval(poll.current);
-    poll.current = null;
+    stopFeed.current?.();
+    stopFeed.current = null;
   };
   useEffect(() => stopPolling, []);
   const [nextRoundOpensAt, setNextRoundOpensAt] = useState<number | null>(null);
@@ -91,14 +95,18 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const guard = useMemo(() => createActionGuard(), []);
+  // duplicate-tap protection and request ids; keys include the round and the panel, so panels stay independent
+  const actions = useMemo(() => createActionRunner(api), [api]);
+  // polled today (push when the backend offers `subscribe`); every update goes through `apply`
+  const source = useMemo(() => liveRoundSource(api, POLL_MS), [api]);
 
   const { engine, phase } = useRoundEngine(PHASES, statesConfig.initial, ({ from, to }) => {
     if (to === 'running') {
       const id = round.id;
       setLive({ points: [[0, 1]], multiplier: 1, crashed: false });
       seqRef.current = 0;
-      poll.current = setInterval(() => api.status(id).then(apply, fail), POLL_MS);
+      stopPolling();
+      stopFeed.current = source.start(id, apply, fail);
     }
     if (to === 'betting' && from === 'ended') {
       // round reset was done in the useAtServerTime callback below
@@ -108,8 +116,9 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   function apply(s: StatusResponse) {
     clock.observeApprox(s.serverTime);
     if (s.seq <= seqRef.current) return;
+    // a status overtaken by a bet, cancel or cash-out reply is older than what is shown: it must not roll balance or bets back
+    if (wallet.apply(s) === 'stale') return;
     seqRef.current = s.seq;
-    setBalance(s.balance);
     setBets(s.bets);
     if (s.goals.length > goalsSeen.current) {
       const boosted = s.goals.slice(goalsSeen.current).filter((g) => g.mine && g.boost > 0);
@@ -172,78 +181,63 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
   const { onError: onSceneError, onRecovered: onSceneRecovered } = useStageStatus(setMessage);
 
   const placeBetAction = async (p: Panel) => {
-    if (busy || phase !== 'betting') return;
-    setBusy(true);
+    if (busy[p] || phase !== 'betting') return;
+    setPanelBusy(p, true);
     try {
-      const r = await guard.run(`placeBet:${round.id}:${p}`, (id) =>
-        retryWithSameKey(
-          (requestId) =>
-            timed(
-              clock,
-              () => api.placeBet(round.id, p, panelStake[p], panelAuto[p], requestId),
-              (x) => x.serverTime,
-            ),
-          { shouldRetry: isNetworkError },
-          id,
+      const stake = panelStake[p];
+      const auto = panelAuto[p];
+      const r = await actions.money(actionKey('placeBet', round.id, p, stake, auto), (requestId) =>
+        timed(
+          clock,
+          () => api.placeBet(round.id, p, stake, auto, requestId),
+          (x) => x.serverTime,
         ),
       );
-      setBalance(r.balance);
-      setBets(r.bets);
+      if (wallet.apply(r) === 'applied') setBets(r.bets);
       setMessage(null);
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setPanelBusy(p, false);
     }
   };
 
   const cancelBetAction = async (p: Panel) => {
-    if (busy || phase !== 'betting') return;
-    setBusy(true);
+    if (busy[p] || phase !== 'betting') return;
+    setPanelBusy(p, true);
     try {
-      const r = await guard.run(`cancelBet:${round.id}:${p}`, (id) =>
-        retryWithSameKey(
-          (requestId) =>
-            timed(
-              clock,
-              () => api.cancelBet(round.id, p, requestId),
-              (x) => x.serverTime,
-            ),
-          { shouldRetry: isNetworkError },
-          id,
+      const r = await actions.money(actionKey('cancelBet', round.id, p), (requestId) =>
+        timed(
+          clock,
+          () => api.cancelBet(round.id, p, requestId),
+          (x) => x.serverTime,
         ),
       );
-      setBalance(r.balance);
-      setBets(r.bets);
+      if (wallet.apply(r) === 'applied') setBets(r.bets);
       setMessage(null);
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setPanelBusy(p, false);
     }
   };
 
   const doCashOut = async (p: Panel) => {
-    if (busy) return;
-    setBusy(true);
+    if (busy[p]) return;
+    setPanelBusy(p, true);
     try {
-      const r = await guard.run(`cashOut:${round.id}:${p}`, (id) =>
-        retryWithSameKey(
-          (requestId) =>
-            timed(
-              clock,
-              () => api.cashOut(round.id, p, requestId),
-              (x) => x.serverTime,
-            ),
-          { shouldRetry: isNetworkError },
-          id,
+      const r = await actions.money(actionKey('cashOut', round.id, p), (requestId) =>
+        timed(
+          clock,
+          () => api.cashOut(round.id, p, requestId),
+          (x) => x.serverTime,
         ),
       );
       apply(r);
     } catch (e) {
       fail(e);
     } finally {
-      setBusy(false);
+      setPanelBusy(p, false);
     }
   };
 
@@ -266,12 +260,12 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
       overlays={
         <>
           {splash && (
-            <div className="acca-splash" role="dialog" aria-label="Acca Crash introduction">
+            <div className="acca-splash" role="dialog" aria-label={t('splashAria')}>
               <div className="acca-splash-title">
-                <span>Acca</span>
-                <span className="accent">Crash ↗</span>
+                <span>{t('splashTitle1')}</span>
+                <span className="accent">{t('splashTitle2')}</span>
               </div>
-              <div className="acca-splash-badge">⚽ Both teams to score ⚽</div>
+              <div className="acca-splash-badge">{t('splashBadge')}</div>
               <div className="acca-splash-preview">
                 <strong>4.86x</strong>
                 <div className="acca-splash-cards">
@@ -291,26 +285,26 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
               </div>
               <ul className="acca-splash-steps">
                 <li>
-                  <b>Fixtures land</b>
-                  <span>Every leg gets a player card, dealt live before kick-off.</span>
+                  <b>{t('splashStep1Title')}</b>
+                  <span>{t('splashStep1Body')}</span>
                 </li>
                 <li>
-                  <b>Watch it climb</b>
-                  <span>Both teams score, the multiplier keeps rising. One clean sheet and it crashes.</span>
+                  <b>{t('splashStep2Title')}</b>
+                  <span>{t('splashStep2Body')}</span>
                 </li>
                 <li>
-                  <b>Your player scores, boost</b>
-                  <span>Bronze +0.10x · Silver +0.25x · Gold +0.50x</span>
+                  <b>{t('splashStep3Title')}</b>
+                  <span>{t('splashStep3Body')}</span>
                 </li>
                 <li>
-                  <b>Cash out in time</b>
-                  <span>Two bets per round. Bank one early, ride the other.</span>
+                  <b>{t('splashStep4Title')}</b>
+                  <span>{t('splashStep4Body')}</span>
                 </li>
               </ul>
               <button className="pbf-btn" onClick={() => setSplash(false)}>
-                Play now
+                {t('splashPlay')}
               </button>
-              <p className="pbf-footer-note">18+ · Take time to think · begambleaware.org</p>
+              <p className="pbf-footer-note">{t('splashNote')}</p>
             </div>
           )}
         </>
@@ -321,17 +315,17 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
             eyebrow="Playbook"
             title={
               <>
-                Acca <em>Crash</em>
+                {t('title1')} <em>{t('title2')}</em>
               </>
             }
             balance={balance}
             currency={currency}
           >
-            <span className="pbf-pill info">BTTS</span>
-            {phase === 'running' && <span className="pbf-pill live">Live</span>}
+            <span className="pbf-pill info">{t('pillBtts')}</span>
+            {phase === 'running' && <span className="pbf-pill live">{t('pillLive')}</span>}
           </GameHeader>
 
-          <div className="acca-history" aria-label="Previous crash points">
+          <div className="acca-history" aria-label={t('historyAria')}>
             {history.map((m, i) => (
               <span key={i} className={m < 2 ? 'low' : 'high'}>
                 {m.toFixed(2)}x
@@ -367,7 +361,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                 <span key={countdown} className="pbf-count-pop">
                   {countdown}
                 </span>
-                <small>Kick-off in</small>
+                <small>{t('countdownLabel')}</small>
               </div>
             )}
             {flash && (
@@ -375,13 +369,13 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                 <i className="acca-strobe" />
                 <i className="acca-rays" />
                 <i className="acca-rays late" />
-                <b className="acca-goal-banner">{flash.scorer} scores</b>
+                <b className="acca-goal-banner">{t('goalScores', { scorer: flash.scorer })}</b>
                 <span className="acca-goal-boost">+{flash.boost.toFixed(2)}x</span>
               </div>
             )}
             {live.crashed && <i key={`crash-${round.id}`} className="accacrash-strobe" />}
           </CanvasFrame>
-          <section key={round.id} className="acca-cards" aria-label="Your scorer cards">
+          <section key={round.id} className="acca-cards" aria-label={t('cardsAria')}>
             {round.cards.map((c, i) => {
               const scored = goals.some((g) => g.mine && g.scorer === c.name && g.boost > 0);
               return (
@@ -389,7 +383,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                   <img className="acca-card-flag" src={assetUrl(assetSrc(assetConfig, flagAlias(c.nation)))} alt="" />
                   <b>{c.name}</b>
                   <small>{c.club}</small>
-                  <span>{scored ? 'GOAL' : `+${c.boost.toFixed(2)}x`}</span>
+                  <span>{scored ? t('cardGoal') : `+${c.boost.toFixed(2)}x`}</span>
                 </div>
               );
             })}
@@ -420,7 +414,7 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                     </span>
                     <button
                       type="button"
-                      aria-label={`Bet settings ${label}`}
+                      aria-label={t('betSettingsAria', { label })}
                       aria-expanded={open}
                       disabled={locked}
                       onClick={() => setSettingsOpen((s) => (p === 0 ? [!s[0], s[1]] : [s[0], !s[1]]))}
@@ -438,11 +432,11 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                           onChange={(e) => setAuto(p, e.target.checked ? autoOptions[1] : null)}
                         />
                         <span aria-hidden="true" />
-                        Auto
+                        {t('autoLabel')}
                       </label>
                       {panelAuto[p] !== null && (
                         <select
-                          aria-label={`Auto cash-out panel ${p + 1}`}
+                          aria-label={t('autoPanelAria', { panel: p + 1 })}
                           value={panelAuto[p] ?? ''}
                           disabled={locked}
                           onChange={(e) => setAuto(p, Number(e.target.value))}
@@ -456,11 +450,21 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                       )}
                     </div>
                     <div className="acca-stepper">
-                      <button type="button" aria-label="Lower stake" disabled={locked} onClick={() => stepStake(p, -1)}>
+                      <button
+                        type="button"
+                        aria-label={t('lowerStakeAria')}
+                        disabled={locked}
+                        onClick={() => stepStake(p, -1)}
+                      >
                         −
                       </button>
                       <b>{money(bet?.stake ?? panelStake[p])}</b>
-                      <button type="button" aria-label="Raise stake" disabled={locked} onClick={() => stepStake(p, 1)}>
+                      <button
+                        type="button"
+                        aria-label={t('raiseStakeAria')}
+                        disabled={locked}
+                        onClick={() => stepStake(p, 1)}
+                      >
                         +
                       </button>
                     </div>
@@ -470,34 +474,36 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
                       onChange={(s) => setStakeFor(p, s)}
                       currency={currency}
                       disabled={locked}
-                      label={`Quick stake panel ${p + 1}`}
+                      label={t('quickStakeAria', { panel: p + 1 })}
                     />
                   </div>
                   <div className="acca-action">
                     {betting && !bet && (
-                      <button className="pbf-btn" disabled={busy} onClick={() => placeBetAction(p)}>
-                        Bet {money(panelStake[p])}
+                      <button className="pbf-btn" disabled={busy[p]} onClick={() => placeBetAction(p)}>
+                        {t('betCta', { amount: money(panelStake[p]) })}
                       </button>
                     )}
                     {betting && bet && (
-                      <button className="pbf-btn secondary" disabled={busy} onClick={() => cancelBetAction(p)}>
-                        Cancel
+                      <button className="pbf-btn secondary" disabled={busy[p]} onClick={() => cancelBetAction(p)}>
+                        {t('cancelCta')}
                       </button>
                     )}
                     {phase === 'running' && bet?.status === 'placed' && (
                       <button className="pbf-btn coin" onClick={() => doCashOut(p)}>
-                        Cash out {money(value)}
+                        {t('cashOutCta', { amount: money(value) })}
                       </button>
                     )}
                     {bet?.status === 'cashed' && (
                       <p className="acca-result win">
-                        Won {money(bet.payout)} at {bet.cashedAt!.toFixed(2)}x
+                        {t('resultWon', { amount: money(bet.payout), multiplier: bet.cashedAt!.toFixed(2) })}
                       </p>
                     )}
-                    {bet?.status === 'lost' && <p className="acca-result lose">Lost {money(bet.stake)}</p>}
+                    {bet?.status === 'lost' && (
+                      <p className="acca-result lose">{t('resultLost', { amount: money(bet.stake) })}</p>
+                    )}
                     {!betting && !bet && (
                       <button className="pbf-btn" disabled>
-                        Wait
+                        {t('waitCta')}
                       </button>
                     )}
                   </div>
@@ -508,20 +514,20 @@ export function AccaCrashScreen({ api, init }: GameScreenProps<AccaCrashApi, Ini
           {message && <p className="acca-message">{message}</p>}
         </>
       }
-      infoLabel="Boosts"
+      infoLabel={t('infoLabel')}
       info={
         <>
           <div className={`acca-ticker ${latestGoal ? '' : 'empty'}`} aria-live="polite">
             {latestGoal
-              ? `${latestGoal.minute}' ${latestGoal.scorer} (${latestGoal.club})${latestGoal.mine && latestGoal.boost > 0 ? `  +${latestGoal.boost.toFixed(2)}x BOOST` : ''}`
-              : 'Goals from your scorer cards boost the multiplier'}
+              ? `${t('tickerGoal', { minute: latestGoal.minute, scorer: latestGoal.scorer, club: latestGoal.club })}${latestGoal.mine && latestGoal.boost > 0 ? `  ${t('tickerBoost', { boost: latestGoal.boost.toFixed(2) })}` : ''}`
+              : t('tickerEmpty')}
           </div>
-          <div className="acca-tiers" aria-label="Boost per card rarity">
-            <span className="bronze">Bronze +0.10x</span>
-            <span className="silver">Silver +0.25x</span>
-            <span className="gold">Gold +0.50x</span>
+          <div className="acca-tiers" aria-label={t('tiersAria')}>
+            <span className="bronze">{t('tierBronze')}</span>
+            <span className="silver">{t('tierSilver')}</span>
+            <span className="gold">{t('tierGold')}</span>
           </div>
-          <p className="pbf-footer-note">Mock backend: crash point, goals, cash-outs and balance are simulated. 18+</p>
+          <p className="pbf-footer-note">{t('footerMock')}</p>
         </>
       }
     />

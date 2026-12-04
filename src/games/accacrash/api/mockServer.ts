@@ -94,6 +94,7 @@ export function createMockServer({
   endedHoldMs = ENDED_HOLD_MS,
 }: Options = {}): AccaCrashApi {
   let balance = startBalance;
+  let ledger = 0; // wallet version, sent as balanceSeq so the client can order overlapping replies
   let roundNo = 0;
   let round: RoundInfo;
   let run: Run;
@@ -157,6 +158,7 @@ export function createMockServer({
         bet.cashedAt = bet.autoCashOut;
         bet.payout = roundMoney(bet.stake * bet.autoCashOut);
         balance = roundMoney(balance + bet.payout);
+        ledger += 1;
       } else if (ms >= run.crashAtMs) {
         bet.status = 'lost';
       }
@@ -183,6 +185,7 @@ export function createMockServer({
         goals: [],
         bets: betList(),
         balance,
+        balanceSeq: ledger,
       };
     }
     const ms = elapsed();
@@ -202,6 +205,7 @@ export function createMockServer({
       goals: run.goals.filter((g) => g.atMs <= shownMs),
       bets: betList(),
       balance,
+      balanceSeq: ledger,
     };
   };
 
@@ -215,11 +219,14 @@ export function createMockServer({
   openRound(nowMs());
 
   return {
+    capabilities: { requestDedupe: true }, // a request id is applied once (`once`)
+
     init: () =>
       initError
         ? fail(initError)
         : reply({
             balance,
+            balanceSeq: ledger,
             currency,
             stakes: STAKES,
             autoOptions: AUTO_OPTIONS,
@@ -237,8 +244,9 @@ export function createMockServer({
         if (autoCashOut !== null && !AUTO_OPTIONS.includes(autoCashOut)) return fail('INVALID_AUTO');
         if (roundMoney(stake) > roundMoney(balance)) return fail('INSUFFICIENT_BALANCE');
         balance = roundMoney(balance - stake);
+        ledger += 1;
         bets.set(panel, { panel, stake, autoCashOut, status: 'placed', cashedAt: null, payout: 0 });
-        return reply(remember(requestId, { serverTime: nowMs(), balance, bets: betList() }));
+        return reply(remember(requestId, { serverTime: nowMs(), balance, balanceSeq: ledger, bets: betList() }));
       });
     },
 
@@ -248,8 +256,9 @@ export function createMockServer({
         const bet = bets.get(panel);
         if (!bet) return fail('NO_BET');
         balance = roundMoney(balance + bet.stake);
+        ledger += 1;
         bets.delete(panel);
-        return reply(remember(requestId, { serverTime: nowMs(), balance, bets: betList() }));
+        return reply(remember(requestId, { serverTime: nowMs(), balance, balanceSeq: ledger, bets: betList() }));
       });
     },
 
@@ -271,6 +280,7 @@ export function createMockServer({
         bet.cashedAt = m;
         bet.payout = roundMoney(bet.stake * m);
         balance = roundMoney(balance + bet.payout);
+        ledger += 1;
         return reply(remember(requestId, status()));
       });
     },

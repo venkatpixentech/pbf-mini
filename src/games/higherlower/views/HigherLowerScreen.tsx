@@ -2,17 +2,18 @@ import './higherLower.css';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { actionKey, createActionRunner } from 'core/api/actions';
+import { ApiError, isRetryable } from 'core/api/errors';
 import type { GameScreenProps } from 'core/app/defineGame';
 import { useApiMessage } from 'core/hooks/useApiMessage';
+import { useWallet } from 'core/hooks/useWallet';
 import { roundPhases } from 'core/config/GameConfig';
 import { useRoundEngine } from 'core/hooks/useRoundEngine';
 import { CanvasFrame } from 'pixi/stage/CanvasFrame';
 import { useStageStatus } from 'pixi/hooks/useStageStatus';
 import { PixiStage } from 'pixi/stage/PixiStage';
-import { createActionGuard, retryWithSameKey } from 'core/models/actionGuard';
 import { useAtServerTime, useCountdown } from 'core/hooks/useServerClock';
 import { createServerClock, timed } from 'core/models/serverClock';
-import { ApiError } from 'core/services/apiError';
 import { formatMoney } from 'core/services/money';
 import { GameHeader } from 'core/views/GameHeader';
 import { GameLayout } from 'core/views/GameLayout';
@@ -29,7 +30,6 @@ import { CARD_REVEAL_ASSETS, type CardRevealEvent, CardRevealScene } from '../pi
 // Phases from config/StatesConfig.ts: the server owns the round, these only follow it.
 const PHASES = roundPhases(statesConfig);
 const RESULT_MIN_MS = uiConfig.timing.resultMinMs; // the result stays on screen at least this long
-const isNetworkError = (e: unknown) => !(e instanceof ApiError);
 const createScene = () => new CardRevealScene();
 
 // backend error code -> translation key (INSUFFICIENT_BALANCE and INVALID_STAKE come from the shared core keys)
@@ -43,7 +43,7 @@ const ERROR_TEXT: Record<string, HolKey> = {
 /** Higher or Lower: React owns UI, state and API calls; Pixi only renders the card reveal. Booted by the core. */
 export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi, InitResponse>) {
   const { currency, stakes } = init;
-  const [balance, setBalance] = useState(init.balance);
+  const { balance, wallet } = useWallet(init);
   const [stake, setStake] = useState(stakes[0]);
   const [round, setRound] = useState(init.round);
   const [cards, setCards] = useState<{ current: Card; next: Card | null }>({ current: init.round.current, next: null });
@@ -64,21 +64,22 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const guard = useMemo(() => createActionGuard(), []);
+  const actions = useMemo(() => createActionRunner(api), [api]);
   const alive = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Set on mount so StrictMode's dev remount (setup, cleanup, setup) leaves it true, not stuck false.
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const { message, setMessage, fail } = useApiMessage(ERROR_TEXT);
   const t = useT();
   const money = (n: number) => formatMoney(n, currency);
 
   /** Settlement already happened on the server; retries on ROUND_NOT_CLOSED (clock ahead) and network errors. */
   const fetchResult = (roundId: string) =>
-    guard.run(`result:${roundId}`, async () => {
+    actions.single(actionKey('result', roundId), async () => {
       for (let attempt = 1; alive.current; attempt++) {
         try {
           return await timed(
@@ -88,7 +89,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
           );
         } catch (e) {
           const notClosedYet = e instanceof ApiError && e.code === 'ROUND_NOT_CLOSED';
-          if (!notClosedYet && !isNetworkError(e)) throw e;
+          if (!notClosedYet && !isRetryable(e)) throw e;
           if (attempt === 10 && !notClosedYet) fail(e); // tell the player, then keep trying
           await new Promise((resolve) => setTimeout(resolve, notClosedYet ? 150 : Math.min(3000, 300 * attempt)));
         }
@@ -107,7 +108,7 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     }
     if (to === 'result' && settled.current) {
       const s = settled.current;
-      setBalance(s.balance);
+      wallet.apply(s);
       setRun(s.run);
       setLastOutcome(s.outcome);
       setMessage(s.outcome === 'won' ? 'msgCorrect' : s.outcome === 'lost' ? 'msgWrong' : null);
@@ -152,21 +153,16 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     setBusy(true);
     try {
       // one request id per click, reused by every retry: the stake is never taken twice
-      const r = await guard.run(`pick:${round.id}`, (id) =>
-        retryWithSameKey(
-          (requestId) =>
-            timed(
-              clock,
-              () => api.pick(round.id, market, stake, requestId),
-              (x) => x.serverTime,
-            ),
-          { shouldRetry: isNetworkError },
-          id,
+      const r = await actions.money(actionKey('pick', round.id, market, stake), (requestId) =>
+        timed(
+          clock,
+          () => api.pick(round.id, market, stake, requestId),
+          (x) => x.serverTime,
         ),
       );
       setPick(r.pick);
       setRun(r.run);
-      setBalance(r.balance);
+      wallet.apply(r);
       setMessage(null);
     } catch (e) {
       fail(e);
@@ -178,19 +174,14 @@ export function HigherLowerScreen({ api, init }: GameScreenProps<HigherLowerApi,
     if (busy || !betting) return;
     setBusy(true);
     try {
-      const r = await guard.run(`cashout:${round.id}`, (id) =>
-        retryWithSameKey(
-          (requestId) =>
-            timed(
-              clock,
-              () => api.cashOut(requestId),
-              (x) => x.serverTime,
-            ),
-          { shouldRetry: isNetworkError },
-          id,
+      const r = await actions.money(actionKey('cashOut', round.id), (requestId) =>
+        timed(
+          clock,
+          () => api.cashOut(requestId),
+          (x) => x.serverTime,
         ),
       );
-      setBalance(r.balance);
+      wallet.apply(r);
       setRun(null);
       setPick(null);
       setMessage('msgCashedOut', { amount: money(r.amount) });

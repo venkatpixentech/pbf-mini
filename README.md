@@ -1,4 +1,4 @@
-# PBF game framework
+# Mini Games Framework
 
 React + PixiJS framework for PBF casino-style games: one independent build per game, shared boot,
 loading, layout and rendering code in `src/core`, server-decided outcomes.

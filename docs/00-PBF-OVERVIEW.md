@@ -1,4 +1,4 @@
-# 00. PBF game framework overview
+# 00. Mini Games Framework overview
 
 A lightweight React + PixiJS framework for PBF casino-style games. Each game is an independent folder and an
 independent build; shared platform code (boot and loading, layout, Pixi integration, money, round timing)

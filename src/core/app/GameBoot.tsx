@@ -1,6 +1,7 @@
 import { Component, type ComponentType, type ReactNode, useEffect, useState } from 'react';
 
-import type { CoreInit, GameDefinition, GameScreenProps } from 'core/app/defineGame';
+import type { CoreInit, GameApi } from 'core/api/types';
+import type { GameDefinition, GameScreenProps } from 'core/app/defineGame';
 import { initTranslations, setLanguage } from 'core/translations';
 import { fetchDictionary } from 'core/translations/fetchDictionary';
 import { useCoreT } from 'core/translations/react';
@@ -44,7 +45,7 @@ class BootFailure extends Error {
 
 // One init request per api, even when StrictMode runs the boot effect twice.
 const inits = new WeakMap<object, Promise<unknown>>();
-function initOnce<Init>(api: { init(): Promise<Init> }): Promise<Init> {
+function initOnce<Init extends CoreInit>(api: GameApi<Init>): Promise<Init> {
   if (!inits.has(api)) inits.set(api, api.init());
   return inits.get(api) as Promise<Init>;
 }
@@ -59,7 +60,7 @@ type State<Api, Init> =
  * Loads session, fonts, screen code and critical assets in parallel, then mounts the screen under the overlay
  * until its first frame (`pbf:playable`). Imports no renderer, so a plain React game never downloads Pixi.
  */
-export function GameBoot<Api extends { init(): Promise<Init> }, Init extends CoreInit>({
+export function GameBoot<Api extends GameApi<Init>, Init extends CoreInit>({
   game,
 }: {
   game: GameDefinition<Api, Init>;
